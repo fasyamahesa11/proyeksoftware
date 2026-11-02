@@ -1,0 +1,503 @@
+<?php
+require_once __DIR__ . '/../koneksi.php';
+cekRole('taruna');
+
+$mapel_id = isset($_GET['mapel_id']) ? (int)$_GET['mapel_id'] : 0;
+if ($mapel_id <= 0) { header("Location: dashboard.php"); exit; }
+
+$user_id = $_SESSION['user_id'];
+
+// 1. Ambil ID Taruna
+$stmt = mysqli_prepare($koneksi, "SELECT id FROM taruna WHERE user_id = ? LIMIT 1");
+mysqli_stmt_bind_param($stmt, "i", $user_id);
+mysqli_stmt_execute($stmt);
+$taruna = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+$taruna_id = $taruna['id'] ?? 0;
+
+// 2. Ambil info mapel & Dosen pengampu
+$stmt = mysqli_prepare($koneksi, 
+    "SELECT mp.id, mp.nama_mapel, mp.kode_mapel, u.nama_lengkap AS nama_dosen, u.foto_profil AS foto_dosen
+     FROM mata_pelajaran mp
+     JOIN pengampu p ON p.mapel_id = mp.id
+     JOIN dosen d ON d.id = p.dosen_id
+     JOIN users u ON u.id = d.user_id
+     WHERE mp.id = ? LIMIT 1"
+);
+mysqli_stmt_bind_param($stmt, "i", $mapel_id);
+mysqli_stmt_execute($stmt);
+$mapel = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+
+if (!$mapel) {
+    $_SESSION['error'] = "Kelas tidak ditemukan.";
+    header("Location: dashboard.php");
+    exit;
+}
+
+// 3. Ambil daftar Pertemuan
+$stmt = mysqli_prepare($koneksi, "SELECT * FROM pertemuan WHERE mapel_id = ? ORDER BY id ASC");
+mysqli_stmt_bind_param($stmt, "i", $mapel_id);
+mysqli_stmt_execute($stmt);
+$list_pertemuan = mysqli_stmt_get_result($stmt);
+
+$page_title  = 'Ruang Kelas';
+$menu_active = 'dashboard';
+$branding    = require __DIR__ . '/../config/branding.php';
+
+include __DIR__ . '/../includes/header.php';
+?>
+
+<style>
+    /* --- CSS KHUSUS HALAMAN RUANG KELAS TARUNA --- */
+    
+    /* Header Kelas (Hero Banner) */
+    .class-hero {
+        background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #0ea5e9 100%);
+        color: #fff;
+        border-radius: 20px;
+        padding: 32px;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 10px 30px -10px rgba(37, 99, 235, 0.4);
+    }
+    .class-hero::before {
+        content: '';
+        position: absolute;
+        top: -50%; right: -10%;
+        width: 300px; height: 300px;
+        background: rgba(255,255,255,.1);
+        border-radius: 50%;
+    }
+    .class-hero h1 { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 6px; position: relative; z-index: 1; }
+    .class-hero p { opacity: 0.9; font-size: 0.95rem; margin-bottom: 0; position: relative; z-index: 1; }
+
+    /* Accordion Item */
+    .accordion-item {
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 16px !important;
+        overflow: hidden;
+        background: #fff;
+        box-shadow: 0 2px 10px -2px rgba(0,0,0,0.03) !important;
+        transition: all 0.2s ease;
+    }
+    .accordion-item:has(.accordion-button:not(.collapsed)) {
+        box-shadow: 0 8px 25px -5px rgba(37, 99, 235, 0.1) !important;
+        border-color: #bfdbfe !important;
+    }
+    .accordion-button {
+        background: #fff;
+        padding: 20px 24px;
+        font-weight: 700;
+        color: #0f172a;
+        box-shadow: none !important;
+    }
+    .accordion-button:not(.collapsed) {
+        background: #f8fafc;
+        color: #2563eb;
+    }
+    .accordion-body {
+        padding: 24px;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    /* Nav Pills Modern */
+    .nav-pills .nav-link {
+        color: #64748b;
+        font-weight: 600;
+        font-size: 0.85rem;
+        border-radius: 10px;
+        padding: 8px 18px;
+        transition: all 0.2s;
+    }
+    .nav-pills .nav-link:hover { background: #f1f5f9; color: #2563eb; }
+    .nav-pills .nav-link.active {
+        background: #2563eb;
+        color: #fff;
+        box-shadow: 0 4px 10px -2px rgba(37, 99, 235, 0.4);
+    }
+
+    /* Kartu Materi */
+    .material-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        transition: all 0.2s;
+        margin-bottom: 12px;
+    }
+    .material-card:hover {
+        border-color: #bfdbfe;
+        box-shadow: 0 4px 12px -2px rgba(0,0,0,0.05);
+    }
+    .material-icon {
+        width: 44px; height: 44px;
+        border-radius: 10px;
+        background: #fef2f2; /* Soft red untuk PDF */
+        color: #dc2626;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.3rem;
+        flex-shrink: 0;
+    }
+
+    /* Kartu Tugas */
+    .assignment-card {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 20px;
+        margin-bottom: 16px;
+        transition: all 0.2s;
+    }
+    .assignment-card:hover {
+        border-color: #bfdbfe;
+        background: #fff;
+        box-shadow: 0 4px 12px -2px rgba(0,0,0,0.05);
+    }
+    
+    /* Badge Tenggat Waktu */
+    .deadline-badge {
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 6px 12px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+    .deadline-badge.urgent { background: #fee2e2; color: #dc2626; }
+    .deadline-badge.normal { background: #f1f5f9; color: #475569; }
+
+    /* Nilai Badge */
+    .score-badge {
+        background: linear-gradient(135deg, #2563eb, #60a5fa);
+        color: #fff;
+        font-size: 1rem;
+        font-weight: 800;
+        padding: 8px 16px;
+        border-radius: 10px;
+        box-shadow: 0 4px 10px -2px rgba(37, 99, 235, 0.3);
+    }
+</style>
+
+<div class="app-wrapper">
+    <?php include __DIR__ . '/../includes/sidebar.php'; ?>
+    <div class="app-main">
+        <?php include __DIR__ . '/../includes/navbar.php'; ?>
+        <main class="app-content">
+
+            <!-- HEADER KELAS (HERO) -->
+            <div class="animate-in mb-4">
+                <div class="breadcrumb-modern mb-3">
+                    <a href="dashboard.php" class="text-decoration-none text-muted">Dashboard</a>
+                    <span class="sep mx-2">/</span>
+                    <a href="dashboard.php?dosen_id=<?= isset($_GET['dosen_id']) ? (int)$_GET['dosen_id'] : '' ?>" class="text-decoration-none text-muted">Daftar Dosen</a>
+                    <span class="sep mx-2">/</span>
+                    <span class="text-dark fw-bold"><?= e($mapel['nama_mapel']) ?></span>
+                </div>
+                
+                <!-- HEADER KELAS (HERO DINAMIS) -->
+                <div class="animate-in mb-4">
+                    <div style="background: <?= getMapelColor($mapel['id']) ?>; border-radius: 20px; padding: 32px; color: #fff; position: relative; overflow: hidden; box-shadow: 0 10px 30px -10px rgba(0,0,0,0.2);">
+                        <!-- Ornamen Lingkaran di Latar -->
+                        <div style="position: absolute; top: -50%; right: -10%; width: 300px; height: 300px; background: rgba(255,255,255,0.15); border-radius: 50%;"></div>
+                        <div style="position: absolute; bottom: -60%; left: 10%; width: 250px; height: 250px; background: rgba(255,255,255,0.1); border-radius: 50%;"></div>
+                        
+                        <!-- Konten Hero -->
+                        <div style="position: relative; z-index: 1;">
+                            <span class="badge bg-white fw-bold mb-3 px-3 py-2" style="font-size: 0.85rem; letter-spacing: 0.5px; color: #333;">
+                                <?= e($mapel['kode_mapel']) ?>
+                            </span>
+                                <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px;">
+                            <?php if (!empty($mapel['foto_dosen']) && file_exists(__DIR__ . '/../uploads/profil/' . $mapel['foto_dosen'])): ?>
+                                <img src="<?= baseUrl() ?>/uploads/profil/<?= e($mapel['foto_dosen']) ?>" alt="Foto Dosen" class="rounded-circle" style="width: 32px; height: 32px; object-fit: cover; border: 2px solid rgba(255,255,255,0.8);">
+                            <?php endif; ?>
+                            <p style="font-size: 1.05rem; opacity: 0.95; margin-bottom: 0;">
+                                <i class="bi bi-person-badge me-1"></i> Dosen Pengampu: <strong><?= e($mapel['nama_dosen']) ?></strong>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+            <!-- ALERTS -->
+            <?php if (isset($_SESSION['success'])): ?>
+                <div class="alert alert-success alert-dismissible fade show animate-in" role="alert">
+                    <i class="bi bi-check-circle-fill me-2"></i><?= $_SESSION['success'] ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                <?php unset($_SESSION['success']); ?>
+            <?php endif; ?>
+            <?php if (isset($_SESSION['error'])): ?>
+                <div class="alert alert-danger alert-dismissible fade show animate-in" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i><?= $_SESSION['error'] ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                <?php unset($_SESSION['error']); ?>
+            <?php endif; ?>
+
+            <!-- ACCORDION PERTEMUAN -->
+            <div class="accordion animate-in animate-delay-1" id="accordionTaruna">
+                <?php if (mysqli_num_rows($list_pertemuan) > 0): ?>
+                    <?php $no = 1; while ($p = mysqli_fetch_assoc($list_pertemuan)): ?>
+                        <div class="accordion-item mb-3">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button <?= $no > 1 ? 'collapsed' : '' ?>" type="button" data-bs-toggle="collapse" data-bs-target="#collapsePertemuan<?= $p['id'] ?>">
+                                    <div class="d-flex align-items-center gap-2 w-100">
+                                        <div>
+                                            <div style="font-size: 1.05rem; font-weight: 700; color: #0f172a;"><?= e($p['nama_pertemuan']) ?></div>
+                                            <small class="text-muted fw-normal" style="font-size: 0.8rem;">
+                                                <i class="bi bi-calendar-event me-1"></i> <?= date('d F Y', strtotime($p['tanggal'])) ?>
+                                            </small>
+                                        </div>
+                                    </div>
+                                </button>
+                            </h2>
+                            <div id="collapsePertemuan<?= $p['id'] ?>" class="accordion-collapse collapse <?= $no == 1 ? 'show' : '' ?>" data-bs-parent="#accordionTaruna">
+                                <div class="accordion-body">
+                                    
+                                    <!-- Tab Nav -->
+                                    <ul class="nav nav-pills mb-4 gap-2" role="tablist">
+                                        <li class="nav-item">
+                                            <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#materi-<?= $p['id'] ?>">
+                                                <i class="bi bi-journal-text me-1"></i> Materi & Tugas
+                                            </button>
+                                        </li>
+                                        <li class="nav-item">
+                                            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#Daftar Hadir-<?= $p['id'] ?>">
+                                                <i class="bi bi-calendar-check me-1"></i> Daftar Hadir
+                                            </button>
+                                        </li>
+                                        <li class="nav-item">
+                                            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#kuis-<?= $p['id'] ?>">
+                                                <i class="bi bi-patch-question me-1"></i> Kuis
+                                            </button>
+                                        </li>
+                                        <li class="nav-item">
+                                            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#forum-<?= $p['id'] ?>">
+                                                <i class="bi bi-chat-dots me-1"></i> Forum
+                                            </button>
+                                        </li>
+                                    </ul>
+
+                                    <!-- MULAI TAB CONTENT (Semua tab dibungkus di sini) -->
+                                    <div class="tab-content">
+                                        
+                                        <!-- ==================== TAB MATERI & TUGAS ==================== -->
+                                        <div class="tab-pane fade show active" id="materi-<?= $p['id'] ?>">
+                                            
+                                            <!-- Section Materi -->
+                                            <h6 class="fw-bold mb-3 text-dark d-flex align-items-center gap-2">
+                                                <i class="bi bi-folder2-open text-primary"></i> Materi Pembelajaran
+                                            </h6>
+                                            
+                                            <?php 
+                                            $q_mat = mysqli_query($koneksi, "SELECT * FROM materi WHERE pertemuan_id = {$p['id']} ORDER BY created_at DESC");
+                                            if (mysqli_num_rows($q_mat) > 0):
+                                                while($m = mysqli_fetch_assoc($q_mat)): ?>
+                                                    <div class="material-card">
+                                                        <div class="d-flex align-items-center gap-3">
+                                                            <div class="material-icon"><i class="bi bi-file-earmark-pdf-fill"></i></div>
+                                                            <div>
+                                                                <div class="fw-bold text-dark"><?= e($m['judul']) ?></div>
+                                                                <small class="text-muted"><?= e($m['deskripsi'] ?: 'Tidak ada deskripsi') ?></small>
+                                                            </div>
+                                                        </div>
+                                                        <a href="<?= baseUrl() ?>/uploads/materi/<?= e($m['file_path']) ?>" target="_blank" class="btn btn-sm btn-outline-primary flex-shrink-0">
+                                                            <i class="bi bi-download me-1"></i> Download
+                                                        </a>
+                                                    </div>
+                                                <?php endwhile; 
+                                            else: ?>
+                                                <div class="alert alert-light border small py-2 mb-4">
+                                                    <i class="bi bi-info-circle me-1"></i> Belum ada materi yang diupload.
+                                                </div>
+                                            <?php endif; ?>
+
+                                            <!-- Section Tugas -->
+                                            <h6 class="fw-bold mb-3 mt-4 text-dark d-flex align-items-center gap-2">
+                                                <i class="bi bi-clipboard-check text-primary"></i> Tugas
+                                            </h6>
+                                            
+                                            <?php 
+                                            $q_tgs = mysqli_query($koneksi, "SELECT * FROM tugas WHERE pertemuan_id = {$p['id']} ORDER BY created_at DESC");
+                                            if (mysqli_num_rows($q_tgs) > 0):
+                                                while($t = mysqli_fetch_assoc($q_tgs)): 
+                                                    $q_kumpul = mysqli_query($koneksi, "SELECT * FROM pengumpulan_tugas WHERE tugas_id = {$t['id']} AND taruna_id = $taruna_id");
+                                                    $kumpul = mysqli_fetch_assoc($q_kumpul);
+                                                    $is_terlambat = (date('Y-m-d H:i:s') > $t['deadline']);
+                                                ?>
+                                                    <div class="assignment-card">
+                                                        <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
+                                                            <div class="fw-bold text-dark fs-6"><i class="bi bi-journal-check text-primary me-1"></i> <?= e($t['judul']) ?></div>
+                                                            <span class="deadline-badge <?= $is_terlambat ? 'normal' : 'urgent' ?>">
+                                                                <i class="bi bi-clock"></i> <?= date('d M Y, H:i', strtotime($t['deadline'])) ?>
+                                                            </span>
+                                                        </div>
+                                                        <p class="small text-muted mb-3"><?= e($t['instruksi']) ?></p>
+                                                        
+                                                        <?php if ($kumpul): ?>
+                                                            <!-- Sudah Mengumpulkan -->
+                                                            <div class="p-3 rounded-3" style="background: #f0fdf4; border: 1px solid #bbf7d0;">
+                                                                <div class="d-flex align-items-center gap-2 mb-2">
+                                                                    <i class="bi bi-check-circle-fill text-success fs-5"></i>
+                                                                    <span class="fw-bold text-success">Sudah Dikumpulkan</span>
+                                                                    <small class="text-muted ms-auto"><?= date('d M Y, H:i', strtotime($kumpul['waktu_kumpul'])) ?></small>
+                                                                </div>
+                                                                
+                                                                <?php if ($kumpul['nilai'] !== null): ?>
+                                                                    <div class="d-flex align-items-center gap-3 mt-3 pt-3 border-top border-success border-opacity-25">
+                                                                        <div class="score-badge"><?= $kumpul['nilai'] ?></div>
+                                                                        <?php if($kumpul['catatan_dosen']): ?>
+                                                                            <small class="text-muted fst-italic">"<?= e($kumpul['catatan_dosen']) ?>"</small>
+                                                                        <?php endif; ?>
+                                                                    </div>
+                                                                <?php else: ?>
+                                                                    <small class="text-muted d-block mt-2"><i class="bi bi-hourglass-split me-1"></i> Menunggu penilaian dari dosen.</small>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                        <?php else: ?>
+                                                            <!-- Belum Mengumpulkan --> 
+                                                            <form action="proses_kumpul_tugas.php" method="POST" enctype="multipart/form-data" class="d-flex flex-column flex-sm-row gap-2 mt-2">
+                                                                <input type="hidden" name="tugas_id" value="<?= $t['id'] ?>">
+                                                                <input type="hidden" name="mapel_id" value="<?= $mapel_id ?>">
+                                                                <input type="file" name="file_jawaban" class="form-control form-control-sm" required>
+                                                                <button type="submit" class="btn btn-sm btn-primary fw-bold text-nowrap">
+                                                                    <i class="bi bi-upload"></i> Kumpulkan
+                                                                </button>
+                                                            </form>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                <?php endwhile; 
+                                            else: ?>
+                                                <div class="alert alert-light border small py-2">
+                                                    <i class="bi bi-info-circle me-1"></i> Tidak ada tugas untuk pertemuan ini.
+                                                </div>
+                                            <?php endif; ?>
+                                        </div>
+
+                                        <!-- ==================== TAB ABSENSI ==================== -->
+                                        <div class="tab-pane fade" id="DaftarHadir-<?= $p['id'] ?>">
+                                            <?php 
+                                            $sekarang = date('Y-m-d H:i:s');
+                                            $is_buka = false;
+
+                                            if ($p['DaftarHadir_buka'] && $p['DaftarHadir_tutup']) {
+                                                if ($sekarang >= $p['DaftarHadir_buka'] && $sekarang <= $p['DaftarHadir_tutup']) {
+                                                    $is_buka = true;
+                                                }
+                                            }
+                                            ?>
+
+                                            <?php if ($is_buka): ?>
+                                                <?php 
+                                                $q_absen = mysqli_query($koneksi, "SELECT status FROM Daftar Hadir WHERE pertemuan_id = {$p['id']} AND taruna_id = $taruna_id");
+                                                $sudah_absen = mysqli_fetch_assoc($q_absen);
+                                                ?>
+                                                
+                                                <?php if ($sudah_absen): ?>
+                                                    <div class="alert alert-success">
+                                                        <i class="bi bi-check-circle-fill"></i> Anda sudah absen dengan status: <strong><?= $sudah_absen['status'] ?></strong>
+                                                    </div>
+                                                <?php else: ?>
+                                                    <div class="alert alert-info py-2 small">
+                                                        <i class="bi bi-clock-history"></i> Daftar Hadir ditutup pada: <strong><?= date('d M Y, H:i', strtotime($p['DaftarHadir_tutup'])) ?></strong>
+                                                    </div>
+                                                    <form action="proses_DaftarHadir.php" method="POST" class="d-flex align-items-center gap-2">
+                                                        <input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>">
+                                                        <input type="hidden" name="mapel_id" value="<?= $mapel_id ?>">
+                                                        <select name="status" class="form-select form-select-sm" style="width: auto;" required>
+                                                            <option value="Hadir">Hadir</option>
+                                                            <option value="Izin">Izin</option>
+                                                            <option value="Sakit">Sakit</option>
+                                                        </select>
+                                                        <button type="submit" class="btn btn-sm btn-primary">Kirim Daftar Hadir</button>
+                                                    </form>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                <div class="alert alert-secondary py-2 small mb-0">
+                                                    <i class="bi bi-lock-fill"></i> 
+                                                    <?php if (!$p['DaftarHadir_buka']): ?>
+                                                        Dosen belum mengatur jadwal Daftar Hadir untuk pertemuan ini.
+                                                    <?php elseif ($sekarang < $p['DaftarHadir_buka']): ?>
+                                                        Daftar Hadir akan dibuka pada: <strong><?= date('d M Y, H:i', strtotime($p['DaftarHadir_buka'])) ?></strong>
+                                                    <?php else: ?>
+                                                        Daftar Hadir sudah ditutup pada: <strong><?= date('d M Y, H:i', strtotime($p['DaftarHadir_tutup'])) ?></strong>
+                                                    <?php endif; ?>
+                                                </div>
+                                            <?php endif; ?>
+                                        </div>
+
+                                        <!-- ==================== TAB KUIS ==================== -->
+                                        <div class="tab-pane fade" id="kuis-<?= $p['id'] ?>">
+                                            <h6 class="fw-bold mb-3 border-bottom pb-2 text-primary"><i class="bi bi-patch-question"></i> Kuis</h6>
+                                            <?php 
+                                            $q_kuis = mysqli_query($koneksi, "SELECT k.*, 
+                                                (SELECT skor FROM kuis_jawaban kj WHERE kj.kuis_id = k.id AND kj.taruna_id = $taruna_id) AS skor_taruna
+                                                FROM kuis k WHERE k.pertemuan_id = {$p['id']}");
+                                            
+                                            if (mysqli_num_rows($q_kuis) > 0):
+                                                while($k = mysqli_fetch_assoc($q_kuis)):
+                                            ?>
+                                                <div class="border rounded p-3 mb-3" style="background: #f8fafc;">
+                                                    <div class="fw-bold text-dark mb-1"><i class="bi bi-patch-question text-primary"></i> <?= e($k['judul']) ?></div>
+                                                    <p class="small text-muted mb-3"><?= e($k['deskripsi']) ?></p>
+                                                    
+                                                    <?php if ($k['skor_taruna'] !== null): ?>
+                                                        <div class="alert alert-success py-2 small mb-0 d-flex justify-content-between align-items-center">
+                                                            <span><i class="bi bi-check-circle-fill"></i> <strong>Selesai dikerjakan!</strong></span>
+                                                            <span class="badge bg-primary fs-6">Skor: <?= $k['skor_taruna'] ?> / 100</span>
+                                                        </div>
+                                                    <?php else: ?>
+                                                        <a href="kerjakan_kuis.php?kuis_id=<?= $k['id'] ?>&mapel_id=<?= $mapel_id ?>" class="btn btn-sm btn-primary w-100">
+                                                            <i class="bi bi-pencil-square"></i> Kerjakan Kuis Sekarang
+                                                        </a>
+                                                    <?php endif; ?>
+                                                </div>
+                                            <?php endwhile; else: ?>
+                                                <div class="alert alert-light border small py-2 mb-0">Belum ada kuis dari dosen.</div>
+                                            <?php endif; ?>
+                                        </div>
+
+                                        <!-- ==================== TAB FORUM ==================== -->
+                                        <div class="tab-pane fade" id="forum-<?= $p['id'] ?>">
+                                            <div class="d-flex justify-content-between mb-3 border-bottom pb-2">
+                                                <h6 class="fw-bold mb-0 text-primary"><i class="bi bi-chat-dots"></i> Forum Diskusi</h6>
+                                                <a href="buat_forum.php?mapel_id=<?= $mapel_id ?>&pertemuan_id=<?= $p['id'] ?>" class="btn btn-sm btn-outline-primary">+ Topik Baru</a>
+                                            </div>
+                                            <?php 
+                                            $q_forum = mysqli_query($koneksi, "SELECT f.*, u.nama_lengkap FROM forum f JOIN users u ON u.id = f.user_id WHERE f.pertemuan_id = {$p['id']} ORDER BY f.created_at DESC");
+                                            if (mysqli_num_rows($q_forum) > 0):
+                                                while($f = mysqli_fetch_assoc($q_forum)):
+                                            ?>
+                                                <div class="border rounded p-3 mb-2 d-flex justify-content-between align-items-center" style="background:#f8fafc;">
+                                                    <div>
+                                                        <div class="fw-bold text-dark"><i class="bi bi-chat-square-text text-primary"></i> <?= e($f['judul']) ?></div>
+                                                        <small class="text-muted">Oleh: <?= e($f['nama_lengkap']) ?> • <?= date('d M Y', strtotime($f['created_at'])) ?></small>
+                                                    </div>
+                                                    <a href="<?= baseUrl() ?>/detail_forum.php?forum_id=<?= $f['id'] ?>&mapel_id=<?= $mapel_id ?>" class="btn btn-sm btn-outline-primary">Buka</a>
+                                                </div>
+                                            <?php endwhile; else: ?>
+                                                <div class="alert alert-light border small py-2 mb-0">Belum ada diskusi.</div>
+                                            <?php endif; ?>
+                                        </div>
+
+                                    </div> <!-- Penutup tab-content -->
+
+                                </div>
+                            </div>
+                        </div>
+                    <?php $no++; endwhile; ?>
+                <?php else: ?>
+                    <div class="alert alert-warning d-flex align-items-center gap-2">
+                        <i class="bi bi-info-circle-fill fs-5"></i>
+                        <div>Dosen belum membuka pertemuan untuk kelas ini.</div>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+        </main>
+    </div>
+</div>
+<?php include __DIR__ . '/../includes/footer.php'; ?>
