@@ -71,8 +71,8 @@ include __DIR__ . '/../../includes/header.php';
 
                             <div class="row g-3 mb-4">
                                 <div class="col-md-6">
-                                    <label class="form-label fw-semibold small">NIP <span class="text-danger">*</span></label>
-                                    <input type="text" name="nip" class="form-control" placeholder="cth: NIP-001" value="<?= e($old['nip'] ?? '') ?>" required>
+                                    <label class="form-label fw-semibold small">NIP (Otomatis)</label>
+                                    <input type="text" class="form-control" value="Akan dibuat otomatis oleh sistem" readonly style="background:#e9ecef; cursor:not-allowed;">
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold small">Jabatan</label>

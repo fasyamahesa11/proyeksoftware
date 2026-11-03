@@ -8,6 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $mapel_id     = (int)$_POST['mapel_id'];
+$kelas_id = (int)$_POST['kelas_id'];
 $pertemuan_id = (int)$_POST['pertemuan_id'];
 $judul        = trim($_POST['judul']);
 $instruksi    = trim($_POST['instruksi'] ?? '');
@@ -37,8 +38,8 @@ if (isset($_FILES['file_lampiran']) && $_FILES['file_lampiran']['error'] === UPL
 }
 
 // Simpan ke database
-$stmt = mysqli_prepare($koneksi, "INSERT INTO tugas (mapel_id, pertemuan_id, judul, instruksi, deadline, file_lampiran) VALUES (?, ?, ?, ?, ?, ?)");
-mysqli_stmt_bind_param($stmt, "iissss", $mapel_id, $pertemuan_id, $judul, $instruksi, $deadline, $file_lampiran);
+$stmt = mysqli_prepare($koneksi, "INSERT INTO tugas (mapel_id, kelas_id, pertemuan_id, judul, instruksi, deadline, file_lampiran) VALUES (?, ?, ?, ?, ?, ?, ?)");
+mysqli_stmt_bind_param($stmt, "iiissss", $mapel_id, $kelas_id, $pertemuan_id, $judul, $instruksi, $deadline, $file_lampiran);
 
 if (mysqli_stmt_execute($stmt)) {
     $_SESSION['success'] = "Tugas baru berhasil dibuat!";

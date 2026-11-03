@@ -4,6 +4,7 @@ require_once __DIR__ . '/../koneksi.php';
 cekRole('dosen'); 
 
 $mapel_id = (int)$_GET['mapel_id'];
+$kelas_id = (int)$_POST['kelas_id'];
 $pertemuan_id = (int)$_GET['pertemuan_id'];
 $error = '';
 

@@ -133,4 +133,27 @@ function generateNPM($koneksi, $angkatan, $jurusan) {
     
     return $prefix . $new_no;
 }
+/**
+ * Fungsi Generate NIP Otomatis untuk Dosen
+ * Format: NIP-Tahun-Urutan (cth: NIP-2026-001)
+ */
+function generateNIP($koneksi, $angkatan) {
+    // Format baru: 2026001 (Tahun + 3 digit)
+    $prefix = $angkatan; 
+    
+    // Cari NIP terakhir yang diawali dengan prefix tahun (cth: 2026)
+    $q = mysqli_query($koneksi, "SELECT nip FROM dosen WHERE nip LIKE '$prefix%' ORDER BY nip DESC LIMIT 1");
+    $last = mysqli_fetch_assoc($q);
+    
+    if ($last) {
+        // Ambil 3 digit terakhir, tambah 1
+        $last_no = (int)substr($last['nip'], -3);
+        $new_no = str_pad($last_no + 1, 3, '0', STR_PAD_LEFT);
+    } else {
+        // Jika belum ada, mulai dari 001
+        $new_no = '001';
+    }
+    
+    return $prefix . $new_no; // Hasil: 2026001
+}
 ?>

@@ -2,62 +2,112 @@
 require_once __DIR__ . '/../../koneksi.php';
 cekRole('admin');
 
-// Ambil semua user yang pendaftarannya perlu perhatian (pending atau taruna)
-$sql = "SELECT id, nama_lengkap, username, email, role, status, created_at 
-        FROM users 
-        WHERE role != 'admin' 
-        ORDER BY status ASC, created_at DESC"; // Pending di atas
-$result = mysqli_query($koneksi, $sql);
+// Tangkap parameter filter
+$filter_role = $_GET['role'] ?? '';
+$filter_status = $_GET['status'] ?? '';
+$keyword = trim($_GET['q'] ?? '');
 
-$page_title  = 'Manajemen User';
-$menu_active = 'users';
-$branding    = require __DIR__ . '/../../config/branding.php';
+// Bangun Query Dinamis
+$sql = "SELECT * FROM users WHERE 1=1";
+$params = [];
+$types = "";
 
+if (!empty($filter_role)) {
+    $sql .= " AND role = ?";
+    $params[] = $filter_role;
+    $types .= "s";
+}
+if (!empty($filter_status)) {
+    $sql .= " AND status = ?";
+    $params[] = $filter_status;
+    $types .= "s";
+}
+if (!empty($keyword)) {
+    $sql .= " AND (nama_lengkap LIKE ? OR username LIKE ? OR email LIKE ? OR no_induk LIKE ?)";
+    $search = "%$keyword%";
+    $params[] = $search; $params[] = $search; $params[] = $search; $params[] = $search;
+    $types .= "ssss";
+}
+
+$sql .= " ORDER BY status ASC, created_at DESC";
+
+$stmt = mysqli_prepare($koneksi, $sql);
+if (!empty($params)) {
+    mysqli_stmt_bind_param($stmt, $types, ...$params);
+}
+mysqli_stmt_execute($stmt);
+$result = mysqli_stmt_get_result($stmt);
+
+$page_title = 'Manajemen User'; $menu_active = 'users';
+$branding = require __DIR__ . '/../../config/branding.php';
 include __DIR__ . '/../../includes/header.php';
 ?>
 <div class="app-wrapper">
     <?php include __DIR__ . '/../../includes/sidebar.php'; ?>
-
     <div class="app-main">
         <?php include __DIR__ . '/../../includes/navbar.php'; ?>
-
         <main class="app-content">
             
-            <div class="page-header animate-in">
-                <div class="breadcrumb-modern">
-                    <a href="<?= baseUrl() ?>/admin/dashboard.php">Beranda</a>
-                    <span class="sep">/</span>
-                    <span>Manajemen User</span>
-                </div>
-                <h1>Manajemen User & Pendaftar</h1>
-                <p>Setujui pendaftaran Taruna baru atau kelola akun yang ada.</p>
+            <div class="page-header animate-in mb-4">
+                <h1>Manajemen User</h1>
+                <p>Kelola akun Admin, Dosen, dan Taruna dalam satu tempat.</p>
             </div>
 
             <?php if (isset($_SESSION['success'])): ?>
-                <div class="alert-modern success animate-in">
-                    <i class="bi bi-check-circle-fill fs-5"></i>
-                    <div><?= $_SESSION['success'] ?></div>
+                <div class="alert alert-success alert-dismissible fade show animate-in">
+                    <i class="bi bi-check-circle-fill me-2"></i><?= $_SESSION['success'] ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
                 <?php unset($_SESSION['success']); ?>
             <?php endif; ?>
-            <?php if (isset($_SESSION['error'])): ?>
-                <div class="alert-modern danger animate-in">
-                    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-                    <div><?= $_SESSION['error'] ?></div>
-                </div>
-                <?php unset($_SESSION['error']); ?>
-            <?php endif; ?>
 
-            <div class="card-modern animate-in animate-delay-1">
+            <!-- BAGIAN FILTER & PENCARIAN -->
+            <div class="card-modern mb-4 animate-in animate-delay-1">
+                <form method="GET" class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">Cari Nama / Username / Email / NIP-NPM</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                            <input type="text" name="q" class="form-control" value="<?= e($keyword) ?>" placeholder="Ketik kata kunci...">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">Filter Role</label>
+                        <select name="role" class="form-select">
+                            <option value="">Semua Role</option>
+                            <option value="admin" <?= $filter_role=='admin'?'selected':'' ?>>Admin</option>
+                            <option value="dosen" <?= $filter_role=='dosen'?'selected':'' ?>>Dosen</option>
+                            <option value="taruna" <?= $filter_role=='taruna'?'selected':'' ?>>Taruna</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">Filter Status</label>
+                        <select name="status" class="form-select">
+                            <option value="">Semua Status</option>
+                            <option value="pending" <?= $filter_status=='pending'?'selected':'' ?>>Pending (Menunggu)</option>
+                            <option value="aktif" <?= $filter_status=='aktif'?'selected':'' ?>>Aktif</option>
+                            <option value="nonaktif" <?= $filter_status=='nonaktif'?'selected':'' ?>>Nonaktif</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary w-100 fw-bold">Terapkan</button>
+                        <a href="index.php" class="btn btn-light border w-50" title="Reset Filter"><i class="bi bi-arrow-clockwise"></i></a>
+                    </div>
+                </form>
+            </div>
+
+            <!-- TABEL USER -->
+            <div class="card-modern animate-in animate-delay-2">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle" style="border-color: var(--border);">
-                        <thead style="background: var(--bg-body);">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
                             <tr>
-                                <th class="py-3">Nama & Email</th>
-                                <th class="py-3">Role</th>
-                                <th class="py-3">Tgl Daftar</th>
-                                <th class="py-3 text-center">Status</th>
-                                <th width="200" class="text-center py-3">Aksi</th>
+                                <th>Nama & Kontak</th>
+                                <th>Role</th>
+                                <th>No. Induk</th>
+                                <th>Tgl Daftar</th>
+                                <th class="text-center">Status</th>
+                                <th width="180" class="text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -69,6 +119,7 @@ include __DIR__ . '/../../includes/header.php';
                                             <div class="text-muted small">@<?= e($row['username']) ?> • <?= e($row['email']) ?></div>
                                         </td>
                                         <td><span class="badge bg-secondary text-uppercase"><?= e($row['role']) ?></span></td>
+                                        <td><?= e($row['no_induk'] ?: '-') ?></td>
                                         <td class="small text-muted"><?= date('d M Y', strtotime($row['created_at'])) ?></td>
                                         <td class="text-center">
                                             <?php if ($row['status'] === 'pending'): ?>
@@ -81,7 +132,7 @@ include __DIR__ . '/../../includes/header.php';
                                         </td>
                                         <td class="text-center">
                                             <?php if ($row['status'] === 'pending'): ?>
-                                                <a href="aksi.php?id=<?= $row['id'] ?>&aksi=setujui" class="btn btn-sm btn-success fw-semibold">
+                                                <a href="aksi.php?id=<?= $row['id'] ?>&aksi=setujui" class="btn btn-sm btn-success fw-semibold" onclick="return confirm('Setujui akun ini?')">
                                                     <i class="bi bi-check-lg"></i> Setujui
                                                 </a>
                                                 <a href="aksi.php?id=<?= $row['id'] ?>&aksi=tolak" class="btn btn-sm btn-outline-danger" onclick="return confirm('Tolak dan hapus pendaftaran ini?')">
@@ -98,7 +149,7 @@ include __DIR__ . '/../../includes/header.php';
                                     </tr>
                                 <?php endwhile; ?>
                             <?php else: ?>
-                                <tr><td colspan="5" class="text-center py-5">Belum ada data user.</td></tr>
+                                <tr><td colspan="6" class="text-center py-5 text-muted"><i class="bi bi-inbox fs-2 d-block mb-2 opacity-50"></i> Tidak ada user yang cocok dengan filter.</td></tr>
                             <?php endif; ?>
                         </tbody>
                     </table>

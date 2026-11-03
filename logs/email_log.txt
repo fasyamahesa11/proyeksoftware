@@ -1,0 +1,12 @@
+===========================================
+TANGGAL : 2026-11-03 10:38:34
+KE      : ffzjjwalker@gmail.com
+SUBJECT : Registrasi Berhasil - NPM Anda
+-------------------------------------------
+Halo labibbul,
+
+Terima kasih telah mendaftar di Mulia Angkasa Akademi.
+NPM Anda adalah: 202601003
+
+Silakan tunggu persetujuan Admin sebelum bisa login.
+===========================================

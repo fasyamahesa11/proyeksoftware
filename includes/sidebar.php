@@ -24,11 +24,11 @@ $menus = [
         ['id' => 'dosen',        'label' => 'Kelola Dosen',    'icon' => 'bi-person-video3',      'url' => '/admin/dosen/index.php'],
         ['id' => 'taruna',       'label' => 'Kelola Taruna',   'icon' => 'bi-people',             'url' => '/admin/taruna/index.php'],
         ['id' => 'mapel',        'label' => 'Mata Pelajaran',  'icon' => 'bi-journal-bookmark',   'url' => '/admin/mapel/index.php'],
-        ['id' => 'pengampu',     'label' => 'Pengampu',        'icon' => 'bi-diagram-3',          'url' => '/admin/pengampu/index.php'],
         ['section' => 'Sistem'],
         ['id' => 'users',        'label' => 'Manajemen User',  'icon' => 'bi-person-gear',        'url' => '/admin/users/index.php'],
         ['id' => 'tahun_ajaran', 'label' => 'Tahun Ajaran', 'icon' => 'bi-calendar-range', 'url' => '/admin/tahun_ajaran/index.php'],
         ['id' => 'rekap', 'label' => 'Rekap Nilai', 'icon' => 'bi-graph-up', 'url' => '/admin/rekap_nilai.php'],
+        ['id' => 'kelas', 'label' => 'Kelola Kelas', 'icon' => 'bi-door-open', 'url' => '/admin/kelas/index.php'],
     ],
     'dosen' => [
         ['section' => 'Utama'],
@@ -38,6 +38,7 @@ $menus = [
         ['id' => 'tugas',     'label' => 'Tugas',        'icon' => 'bi-clipboard-check',   'url' => '/dosen/tugas/index.php'],
         ['id' => 'kuis',      'label' => 'Kuis',         'icon' => 'bi-question-circle',   'url' => '/dosen/kuis/index.php'],
         ['id' => 'DaftarHadir',   'label' => 'Daftar Hadir',      'icon' => 'bi-calendar-check',    'url' => '/dosen/DaftarHadir/index.php'],
+        ['id' => 'rekap_dosen', 'label' => 'Rekap Nilai Kelas', 'icon' => 'bi-graph-up', 'url' => '/dosen/rekap_nilai.php'],
     ],
     'taruna' => [
         ['section' => 'Utama'],

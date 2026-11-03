@@ -4,6 +4,7 @@ cekRole('dosen');
 
 $pertemuan_id = (int)$_GET['pertemuan_id'];
 $mapel_id = (int)$_GET['mapel_id'];
+$kelas_id = (int)$_POST['kelas_id'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $judul = trim($_POST['judul']);

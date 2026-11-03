@@ -5,7 +5,7 @@ cekRole('taruna');
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header("Location: dashboard.php"); exit; }
 
 $tugas_id  = (int)$_POST['tugas_id'];
-$mapel_id  = (int)$_POST['mapel_id'];
+$kelas_id = (int)$_POST['kelas_id'];
 $user_id   = $_SESSION['user_id'];
 
 $stmt = mysqli_prepare($koneksi, "SELECT id FROM taruna WHERE user_id = ? LIMIT 1");
@@ -15,13 +15,13 @@ $taruna_id = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))['id'];
 
 if (!isset($_FILES['file_jawaban']) || $_FILES['file_jawaban']['error'] !== UPLOAD_ERR_OK) {
     $_SESSION['error'] = "Pilih file tugas terlebih dahulu.";
-    header("Location: kelas.php?mapel_id=$mapel_id"); exit;
+    header("Location: kelas.php?kelas_id=$kelas_id"); exit;
 }
 
 $ext = strtolower(pathinfo($_FILES['file_jawaban']['name'], PATHINFO_EXTENSION));
 if (!in_array($ext, ['pdf', 'doc', 'docx', 'zip', 'rar'])) {
     $_SESSION['error'] = "Format file tidak didukung.";
-    header("Location: kelas.php?mapel_id=$mapel_id"); exit;
+    header("Location: kelas.php?kelas_id=$kelas_id"); exit;
 }
 
 $new_filename = uniqid('jawaban_') . '.' . $ext;

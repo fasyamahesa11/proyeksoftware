@@ -13,7 +13,9 @@ $nama_lengkap    = trim($_POST['nama_lengkap'] ?? '');
 $email           = trim($_POST['email'] ?? '');
 $username        = trim($_POST['username'] ?? '');
 $password        = $_POST['password'] ?: 'dosen123'; // Default jika kosong
-$nip             = trim($_POST['nip'] ?? '');
+// Generate NIP Otomatis berdasarkan tahun saat ini
+$tahun_sekarang  = date('Y'); // cth: 2026
+$nip             = generateNIP($koneksi, $tahun_sekarang);
 $jabatan         = trim($_POST['jabatan'] ?? '');
 $bidang_keahlian = trim($_POST['bidang_keahlian'] ?? '');
 
@@ -21,7 +23,7 @@ $bidang_keahlian = trim($_POST['bidang_keahlian'] ?? '');
 $_SESSION['old'] = compact('nama_lengkap', 'email', 'username', 'nip', 'jabatan', 'bidang_keahlian');
 
 // 2. Validasi Dasar
-if (empty($nama_lengkap) || empty($email) || empty($username) || empty($nip)) {
+if (empty($nama_lengkap) || empty($email) || empty($username)) {
     $_SESSION['error'] = "Field bertanda bintang (*) wajib diisi.";
     header("Location: tambah.php");
     exit;

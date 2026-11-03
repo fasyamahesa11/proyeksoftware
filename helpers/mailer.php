@@ -1,29 +1,53 @@
 <?php
 /**
  * Mailer Helper - Mulia Angkasa Akademi
- * 
- * Mode DEV  : Email disimpan ke logs/email_log.txt (default, XAMPP lokal)
- * Mode PROD : Kirim email asli via SMTP (isi konfigurasi SMTP di bawah, aktifkan USE_SMTP)
  */
 
-// ============================================
-// KONFIGURASI MODE
-// ============================================
-define('USE_SMTP', false); // ← Ubah ke true kalau sudah setup Gmail SMTP
+// Konfigurasi SMTP
+define('USE_SMTP', true); // Ubah jadi true jika sudah setup Gmail
+define('SMTP_EMAIL', 'asamahesa011@gmail.com'); // GANTI DENGAN EMAIL ANDA
+define('SMTP_PASS', 'llqd kauj dxvk opjm'); // GANTI DENGAN 16 DIGIT APP PASSWORD
 
-// ============================================
-// FUNGSI UTAMA: kirimEmail()
-// ============================================
 function kirimEmail($to, $subject, $body_html) {
-    if (USE_SMTP) {
-        return kirimViaSMTP($to, $subject, $body_html);
+    if (!USE_SMTP) {
+        return kirimViaLog($to, $subject, $body_html);
     }
-    return kirimViaLog($to, $subject, $body_html);
+
+    // Panggil PHPMailer manual (tanpa composer)
+    require_once __DIR__ . '/../phpmailer/src/PHPMailer.php';
+    require_once __DIR__ . '/../phpmailer/src/SMTP.php';
+    require_once __DIR__ . '/../phpmailer/src/Exception.php';
+
+    $mail = new PHPMailer\PHPMailer\PHPMailer(true);
+
+    try {
+        // Konfigurasi Server SMTP Gmail
+        $mail->isSMTP();
+        $mail->Host       = 'smtp.gmail.com';
+        $mail->SMTPAuth   = true;
+        $mail->Username   = SMTP_EMAIL;
+        $mail->Password   = SMTP_PASS;
+        $mail->SMTPSecure = PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->Port       = 587;
+
+        // Pengirim & Penerima
+        $mail->setFrom(SMTP_EMAIL, 'Mulia Angkasa Akademi');
+        $mail->addAddress($to);
+
+        // Konten Email
+        $mail->isHTML(true);
+        $mail->Subject = $subject;
+        $mail->Body    = $body_html;
+
+        $mail->send();
+        return true;
+    } catch (Exception $e) {
+        // Jika gagal, simpan ke log untuk debugging
+        kirimViaLog($to, $subject, "GAGAL KIRIM SMTP: " . $mail->ErrorInfo . "\n\n" . $body_html);
+        return false;
+    }
 }
 
-// ============================================
-// MODE DEV: Simpan ke file log
-// ============================================
 function kirimViaLog($to, $subject, $body) {
     $log_dir  = __DIR__ . '/../logs/';
     $log_file = $log_dir . 'email_log.txt';
@@ -45,18 +69,6 @@ function kirimViaLog($to, $subject, $body) {
     return true;
 }
 
-// ============================================
-// MODE PROD: Kirim via SMTP (butuh PHPMailer - Tahap Lanjut)
-// ============================================
-function kirimViaSMTP($to, $subject, $body_html) {
-    // Nanti kita pakai PHPMailer via Composer.
-    // Untuk sekarang, fallback ke log kalau belum di-setup.
-    return kirimViaLog($to, $subject, $body_html);
-}
-
-/**
- * Template email reset password
- */
 function templateEmailReset($nama, $link_reset) {
     return "
         <h2>Reset Password - Mulia Angkasa Akademi</h2>

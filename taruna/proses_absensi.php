@@ -8,14 +8,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $pertemuan_id = (int)($_POST['pertemuan_id'] ?? 0);
-$mapel_id     = (int)($_POST['mapel_id'] ?? 0);
+$kelas_id = (int)$_POST['kelas_id'];
 $status       = $_POST['status'] ?? '';
 $user_id      = $_SESSION['user_id'];
 
 // Validasi input
 if ($pertemuan_id <= 0 || $mapel_id <= 0 || !in_array($status, ['Hadir', 'Izin', 'Sakit'])) {
     $_SESSION['error'] = "Data absensi tidak valid.";
-    header("Location: kelas.php?mapel_id=$mapel_id"); 
+    header("Location: kelas.php?kelas_id=$kelas_id"); 
     exit;
 }
 
@@ -28,7 +28,7 @@ $taruna_id = $taruna['id'] ?? 0;
 
 if ($taruna_id === 0) {
     $_SESSION['error'] = "Data taruna tidak ditemukan.";
-    header("Location: kelas.php?mapel_id=$mapel_id"); 
+    header("Location: kelas.php?kelas_id=$kelas_id");
     exit;
 }
 
@@ -47,7 +47,7 @@ if ($p && $p['absensi_buka'] && $p['absensi_tutup']) {
 
 if (!$is_buka) {
     $_SESSION['error'] = "Absensi sudah ditutup atau belum dimulai oleh dosen.";
-    header("Location: kelas.php?mapel_id=$mapel_id"); 
+    header("Location: kelas.php?kelas_id=$kelas_id");
     exit;
 }
 
@@ -66,6 +66,6 @@ if (mysqli_stmt_execute($stmt)) {
     $_SESSION['error'] = "Gagal menyimpan absensi.";
 }
 
-header("Location: kelas.php?mapel_id=$mapel_id");
+header("Location: kelas.php?kelas_id=$kelas_id");
 exit;
 ?>
