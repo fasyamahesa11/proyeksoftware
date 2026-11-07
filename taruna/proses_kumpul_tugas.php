@@ -41,6 +41,10 @@ if (move_uploaded_file($_FILES['file_jawaban']['tmp_name'], $upload_dir . $new_f
         $stmt = mysqli_prepare($koneksi, "INSERT INTO pengumpulan_tugas (tugas_id, taruna_id, file_jawaban) VALUES (?, ?, ?)");
         mysqli_stmt_bind_param($stmt, "iis", $tugas_id, $taruna_id, $new_filename);
     }
+    if (mysqli_stmt_execute($stmt)) {
+        notifKeDosenKelas($koneksi, $kelas_id, "Pengumpulan Tugas", "Taruna telah mengumpulkan tugas.", "/dosen/nilai_tugas.php?tugas_id=$tugas_id");
+        $_SESSION['success'] = "Tugas berhasil dikumpulkan!";
+    }
     mysqli_stmt_execute($stmt);
     $_SESSION['success'] = "Tugas berhasil dikumpulkan!";
 }

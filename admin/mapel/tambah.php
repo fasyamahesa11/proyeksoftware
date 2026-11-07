@@ -53,6 +53,15 @@ include __DIR__ . '/../../includes/header.php';
                                     <label class="form-label fw-semibold small">Deskripsi (Opsional)</label>
                                     <textarea name="deskripsi" class="form-control" rows="3" placeholder="Jelaskan secara singkat tentang mapel ini..."><?= e($old['deskripsi'] ?? '') ?></textarea>
                                 </div>
+                                <div class="col-md-12 mt-3">
+                                    <label class="form-label fw-semibold small">Khusus Jurusan <span class="text-danger">*</span></label>
+                                    <select name="jurusan" class="form-select" required>
+                                        <option value="Semua">Semua Jurusan (Umum)</option>
+                                        <option value="AVSEC">AVSEC (Aviation Security)</option>
+                                        <option value="Airlines Crew">Airlines Crew</option>
+                                    </select>
+                                    <small class="text-muted">Pilih jurusan yang berhak mengambil mapel ini.</small>
+                                </div>
                             </div>
 
                             <div class="d-flex gap-2 mt-4 pt-3 border-top">

@@ -22,6 +22,11 @@ if ($aksi === 'setujui') {
     $stmt = mysqli_prepare($koneksi, "UPDATE users SET status = 'aktif' WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "i", $id);
     mysqli_stmt_execute($stmt);
+    // Ambil user_id
+    $q_user = mysqli_query($koneksi, "SELECT nama_lengkap FROM users WHERE id = $id");
+    $user = mysqli_fetch_assoc($q_user);
+
+    kirimNotifikasi($koneksi, $id, "Akun Disetujui!", "Selamat {$user['nama_lengkap']}, akun Anda sudah aktif. Silakan login.", "/login.php");
     $_SESSION['success'] = "Pendaftaran berhasil disetujui. User sekarang bisa login.";
     
 } elseif ($aksi === 'blokir') {

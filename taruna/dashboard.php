@@ -4,149 +4,139 @@ cekRole('taruna');
 
 $user_id = $_SESSION['user_id'];
 
-// 1. Ambil data taruna
-$stmt = mysqli_prepare($koneksi, "SELECT t.nit, t.angkatan, t.jurusan FROM taruna t WHERE t.user_id = ? LIMIT 1");
+$stmt = mysqli_prepare($koneksi, "SELECT t.id AS taruna_id, t.nit, t.angkatan, t.jurusan FROM taruna t WHERE t.user_id = ? LIMIT 1");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $data_taruna = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+$jurusan_taruna = $data_taruna['jurusan'] ?? 'Semua';
 
-// 2. Cek apakah sedang melihat detail Dosen
-$dosen_id = isset($_GET['dosen_id']) ? (int)$_GET['dosen_id'] : 0;
+$ta = mysqli_fetch_assoc(mysqli_query($koneksi, "SELECT id FROM tahun_ajaran WHERE status = 'aktif' LIMIT 1"));
+$ta_id = $ta['id'] ?? 0;
 
-// Ambil dosen yang aktif di tahun ajaran ini
-$sql_dosen = "
-    SELECT d.id AS dosen_id, u.nama_lengkap, u.foto_profil, d.nip, d.jabatan,
-           COUNT(k.id) AS total_kelas
-    FROM dosen d
-    JOIN users u ON u.id = d.user_id
-    LEFT JOIN kelas k ON k.dosen_id = d.id
-    LEFT JOIN tahun_ajaran ta ON ta.id = k.tahun_ajaran_id AND ta.status = 'aktif'
-    WHERE u.status = 'aktif'
-    GROUP BY d.id
-    ORDER BY u.nama_lengkap ASC
-";
-$list_dosen = mysqli_query($koneksi, $sql_dosen);
+$sql = "SELECT mp.id AS mapel_id, mp.kode_mapel, mp.nama_mapel, 
+               k.id AS kelas_id, u.nama_lengkap AS nama_dosen
+        FROM mata_pelajaran mp
+        JOIN kelas k ON k.mapel_id = mp.id
+        LEFT JOIN dosen d ON d.id = k.dosen_id
+        LEFT JOIN users u ON u.id = d.user_id
+        WHERE k.tahun_ajaran_id = ? 
+          AND (mp.jurusan = 'Semua' OR mp.jurusan = ?)
+        ORDER BY mp.nama_mapel ASC";
+$stmt = mysqli_prepare($koneksi, $sql);
+mysqli_stmt_bind_param($stmt, "is", $ta_id, $jurusan_taruna);
+mysqli_stmt_execute($stmt);
+$list_mapel = mysqli_stmt_get_result($stmt);
 
-$detail_dosen = null;
-$list_kelas   = null;
-
-if ($dosen_id > 0) {
-    $stmt = mysqli_prepare($koneksi,
-        "SELECT d.id, u.nama_lengkap, u.foto_profil, d.nip, d.jabatan
-         FROM dosen d JOIN users u ON u.id = d.user_id
-         WHERE d.id = ? LIMIT 1");
-    mysqli_stmt_bind_param($stmt, "i", $dosen_id);
-    mysqli_stmt_execute($stmt);
-    $detail_dosen = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-
-    if ($detail_dosen) {
-        // Ambil KELAS (bukan mapel) di tahun ajaran aktif
-        $stmt = mysqli_prepare($koneksi,
-            "SELECT k.id AS kelas_id, k.kode_kelas, mp.nama_mapel, mp.deskripsi
-             FROM kelas k
-             JOIN mata_pelajaran mp ON mp.id = k.mapel_id
-             JOIN tahun_ajaran ta ON ta.id = k.tahun_ajaran_id
-             WHERE k.dosen_id = ? AND ta.status = 'aktif'
-             ORDER BY mp.nama_mapel ASC");
-        mysqli_stmt_bind_param($stmt, "i", $dosen_id);
-        mysqli_stmt_execute($stmt);
-        $list_kelas = mysqli_stmt_get_result($stmt);
-    }
-}
-
-$page_title  = $detail_dosen ? 'Kelas ' . $detail_dosen['nama_lengkap'] : 'Dashboard';
+$page_title  = 'Dashboard Taruna';
 $menu_active = 'dashboard';
 $branding    = require __DIR__ . '/../config/branding.php';
-
 include __DIR__ . '/../includes/header.php';
 ?>
+
+<style>
+    /* Desain Card Clean ala SIBEDA */
+    .course-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
+        transition: all 0.25s ease;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+    .course-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 24px -8px rgba(0,0,0,0.12);
+    }
+    .course-cover {
+        height: 140px;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+    .course-cover i {
+        font-size: 4rem;
+        color: rgba(255, 255, 255, 0.9);
+        z-index: 1;
+    }
+    .course-body {
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        flex-grow: 1;
+    }
+    .course-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 4px;
+        line-height: 1.4;
+    }
+    .course-meta {
+        font-size: 0.8rem;
+        color: #64748b;
+        margin-bottom: 16px;
+    }
+</style>
+
 <div class="app-wrapper">
     <?php include __DIR__ . '/../includes/sidebar.php'; ?>
     <div class="app-main">
         <?php include __DIR__ . '/../includes/navbar.php'; ?>
         <main class="app-content">
-
-        <?php if ($detail_dosen): ?>
-            <!-- MODE DETAIL DOSEN -->
+            
             <div class="page-header animate-in mb-4">
-                <div class="breadcrumb-modern mb-2">
-                    <a href="dashboard.php">Beranda</a> / <a href="dashboard.php">Daftar Dosen</a> / <span><?= e($detail_dosen['nama_lengkap']) ?></span>
+                <h1 class="mb-1" style="font-size: 1.8rem; font-weight: 800;">Halo, <?= e($_SESSION['nama_lengkap']) ?> 👋</h1>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    <span class="badge bg-light text-dark border p-2"><i class="bi bi-person-badge me-1"></i> NPM: <strong><?= e($data_taruna['nit'] ?? '-') ?></strong></span>
+                    <span class="badge bg-light text-dark border p-2"><i class="bi bi-mortarboard me-1"></i> Jurusan: <strong><?= e($jurusan_taruna) ?></strong></span>
                 </div>
             </div>
 
-            <div class="card-modern mb-4 animate-in animate-delay-1" style="padding: 32px;">
-                <div class="d-flex align-items-center gap-4">
-                    <?php if (!empty($detail_dosen['foto_profil']) && file_exists(__DIR__ . '/../uploads/profil/' . $detail_dosen['foto_profil'])): ?>
-                        <img src="<?= baseUrl() ?>/uploads/profil/<?= e($detail_dosen['foto_profil']) ?>" class="rounded-3" style="width:96px; height:96px; object-fit:cover;">
-                    <?php else: ?>
-                        <div style="width:96px; height:96px; border-radius:24px; background:linear-gradient(135deg,var(--primary),var(--primary-light)); color:#fff; display:flex; align-items:center; justify-content:center; font-size:2.4rem; font-weight:800;">
-                            <?= strtoupper(substr($detail_dosen['nama_lengkap'], 0, 1)) ?>
-                        </div>
-                    <?php endif; ?>
-                    <div class="flex-grow-1">
-                        <h2 class="fw-bold mb-1"><?= e($detail_dosen['nama_lengkap']) ?></h2>
-                        <span class="badge bg-primary mb-2">Dosen Pengampu</span>
-                        <div class="d-flex gap-3 text-muted small">
-                            <span><i class="bi bi-card-text"></i> NIP: <?= e($detail_dosen['nip'] ?: '-') ?></span>
-                            <span><i class="bi bi-briefcase"></i> <?= e($detail_dosen['jabatan'] ?: '-') ?></span>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <h5 class="fw-bold mb-3 animate-in">Mata Pelajaran Anda</h5>
 
-            <h5 class="fw-bold mb-3">Mata Pelajaran (Tahun Ajaran Aktif)</h5>
-            <?php if ($list_kelas && mysqli_num_rows($list_kelas) > 0): ?>
+            <?php if ($list_mapel && mysqli_num_rows($list_mapel) > 0): ?>
                 <div class="row g-4">
-                    <?php while ($k = mysqli_fetch_assoc($list_kelas)): ?>
-                        <div class="col-md-6 col-lg-4">
-                            <div class="card-modern h-100 d-flex flex-column" style="border-top: 4px solid <?= explode(' ', getMapelColor($k['kelas_id']))[1] ?>;">
-                                <span class="badge mb-2 align-self-start" style="background: <?= explode(' ', getMapelColor($k['kelas_id']))[1] ?>;"><?= e($k['kode_kelas']) ?></span>
-                                <h5 class="fw-bold mb-2"><?= e($k['nama_mapel']) ?></h5>
-                                <p class="small text-muted mb-4 flex-grow-1"><?= e($k['deskripsi'] ?: '-') ?></p>
-                                <a href="kelas.php?kelas_id=<?= $k['kelas_id'] ?>" class="btn btn-primary w-100 fw-bold mt-auto py-2" style="font-size: 0.9rem;">
-                                    Masuk Ruang Kelas <i class="bi bi-arrow-right ms-1"></i>
-                                </a>
+                    <?php $i = 0; while ($mp = mysqli_fetch_assoc($list_mapel)): $i++; 
+                        // Warna Gradasi Dinamis
+                        $hue = (ord(substr($mp['nama_mapel'], 0, 1)) * 30) % 360; 
+                        $gradient = "linear-gradient(135deg, hsl($hue, 65%, 45%), hsl(" . (($hue + 30) % 360) . ", 75%, 55%))";
+                    ?>
+                        <div class="col-md-6 col-lg-4 animate-in animate-delay-<?= min($i, 4) ?>">
+                            <div class="course-card">
+                                <div class="course-cover" style="background: <?= $gradient ?>;">
+                                    <i class="bi bi-journal-bookmark-fill"></i>
+                                </div>
+                                <div class="course-body">
+                                    <h6 class="course-title"><?= e($mp['nama_mapel']) ?></h6>
+                                    <div class="course-meta">
+                                        <i class="bi bi-hash"></i> <?= e($mp['kode_mapel']) ?> 
+                                        <span class="mx-1">•</span>
+                                        <i class="bi bi-person"></i> <?= $mp['nama_dosen'] ? e($mp['nama_dosen']) : 'Belum ada dosen' ?>
+                                    </div>
+                                    
+                                    <div class="mt-auto">
+                                        <?php if ($mp['nama_dosen']): ?>
+                                            <a href="kelas.php?kelas_id=<?= $mp['kelas_id'] ?>" class="btn btn-outline-primary w-100 fw-bold rounded-3">
+                                                Masuk Kelas
+                                            </a>
+                                        <?php else: ?>
+                                            <button class="btn btn-secondary w-100 fw-bold rounded-3" disabled>Menunggu Dosen</button>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     <?php endwhile; ?>
                 </div>
             <?php else: ?>
-                <div class="alert alert-warning">Dosen ini belum memiliki kelas di tahun ajaran aktif.</div>
+                <div class="alert alert-warning animate-in">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i> Belum ada mata pelajaran untuk jurusan <strong><?= e($jurusan_taruna) ?></strong>.
+                </div>
             <?php endif; ?>
-
-        <?php else: ?>
-            <!-- MODE DAFTAR DOSEN -->
-            <div class="page-header animate-in mb-4">
-                <h1 class="mb-1">Selamat Datang, <?= e($_SESSION['nama_lengkap']) ?> 👋</h1>
-                <p class="text-muted">NIT: <?= e($data_taruna['nit'] ?? '-') ?> • Jurusan: <?= e($data_taruna['jurusan'] ?? '-') ?></p>
-            </div>
-
-            <div class="row g-4">
-                <?php while ($d = mysqli_fetch_assoc($list_dosen)): ?>
-                    <div class="col-md-6 col-lg-4">
-                        <div class="card-modern h-100 d-flex flex-column">
-                            <div class="d-flex align-items-center gap-3 mb-3">
-                                <?php if (!empty($d['foto_profil']) && file_exists(__DIR__ . '/../uploads/profil/' . $d['foto_profil'])): ?>
-                                    <img src="<?= baseUrl() ?>/uploads/profil/<?= e($d['foto_profil']) ?>" class="rounded-circle" style="width:56px;height:56px;object-fit:cover;">
-                                <?php else: ?>
-                                    <div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--primary-light));color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:800;">
-                                        <?= strtoupper(substr($d['nama_lengkap'], 0, 1)) ?>
-                                    </div>
-                                <?php endif; ?>
-                                <div>
-                                    <h5 class="fw-bold mb-0"><?= e($d['nama_lengkap']) ?></h5>
-                                    <small class="text-muted"><?= e($d['jabatan']) ?></small>
-                                </div>
-                            </div>
-                            <div class="mb-3 text-muted small">NIP: <?= e($d['nip']) ?></div>
-                            <a href="dashboard.php?dosen_id=<?= $d['dosen_id'] ?>" class="btn btn-outline-primary w-100 fw-bold mt-auto">
-                                Lihat Kelas (<?= $d['total_kelas'] ?>)
-                            </a>
-                        </div>
-                    </div>
-                <?php endwhile; ?>
-            </div>
-        <?php endif; ?>
 
         </main>
     </div>

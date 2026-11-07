@@ -102,6 +102,11 @@ try {
     $_SESSION['success'] = "Registrasi berhasil! NPM Anda: <b>$npm</b> telah dikirim ke email <b>$email</b>. Akun sedang menunggu persetujuan Admin.";
     header("Location: " . baseUrl() . "/login.php");
     exit;
+    // Notifikasi ke Admin
+    $q_admin = mysqli_query($koneksi, "SELECT id FROM users WHERE role = 'admin'");
+    while ($admin = mysqli_fetch_assoc($q_admin)) {
+        kirimNotifikasi($koneksi, $admin['id'], "Pendaftar Baru", "Taruna $nama_lengkap (NPM $npm) mendaftar.", "/admin/users/index.php");
+    }
 
 } catch (Exception $e) {
     mysqli_rollback($koneksi);

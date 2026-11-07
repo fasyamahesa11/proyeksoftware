@@ -17,6 +17,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = mysqli_prepare($koneksi, "INSERT INTO forum (mapel_id, pertemuan_id, user_id, judul, isi) VALUES (?, ?, ?, ?, ?)");
         mysqli_stmt_bind_param($stmt, "iiiss", $mapel_id, $pertemuan_id, $user_id, $judul, $isi);
         
+        if ($role_pembuat === 'dosen') {
+            notifKeTarunaDiKelas($koneksi, $kelas_id, "Forum Baru", "Dosen memulai diskusi: $judul.", "/detail_forum.php?forum_id=$forum_id&kelas_id=$kelas_id");
+        }
+        
         if (mysqli_stmt_execute($stmt)) {
             $_SESSION['success'] = "Topik diskusi berhasil dibuat!";
             header("Location: kelas.php?mapel_id=$mapel_id");

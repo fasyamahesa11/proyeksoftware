@@ -10,6 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $kode_mapel = trim($_POST['kode_mapel'] ?? '');
 $nama_mapel = trim($_POST['nama_mapel'] ?? '');
 $deskripsi  = trim($_POST['deskripsi'] ?? '');
+$jurusan    = trim($_POST['jurusan'] ?? 'Semua');
 
 $_SESSION['old'] = compact('kode_mapel','nama_mapel','deskripsi');
 
@@ -31,8 +32,8 @@ if (mysqli_stmt_num_rows($stmt) > 0) {
 mysqli_stmt_close($stmt);
 
 // Insert
-$stmt = mysqli_prepare($koneksi, "INSERT INTO mata_pelajaran (kode_mapel, nama_mapel, deskripsi) VALUES (?, ?, ?)");
-mysqli_stmt_bind_param($stmt, "sss", $kode_mapel, $nama_mapel, $deskripsi);
+$stmt = mysqli_prepare($koneksi, "INSERT INTO mata_pelajaran (kode_mapel, nama_mapel, deskripsi, jurusan) VALUES (?, ?, ?, ?)");
+mysqli_stmt_bind_param($stmt, "ssss", $kode_mapel, $nama_mapel, $deskripsi, $jurusan);
 
 if (mysqli_stmt_execute($stmt)) {
     unset($_SESSION['old']);

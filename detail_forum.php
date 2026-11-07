@@ -21,6 +21,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header("Location: detail_forum.php?forum_id=$forum_id&mapel_id=$mapel_id");
         exit;
     }
+    // Setelah insert forum_balasan
+    $q_forum_info = mysqli_query($koneksi, "SELECT f.kelas_id, f.judul FROM forum f WHERE f.id = $forum_id");
+    $info = mysqli_fetch_assoc($q_forum_info);
+
+    if ($_SESSION['role'] === 'taruna') {
+        notifKeDosenKelas($koneksi, $info['kelas_id'], "Balasan Forum", "Taruna membalas diskusi: {$info['judul']}.", "/detail_forum.php?forum_id=$forum_id&kelas_id={$info['kelas_id']}");
+    }
 }
 
 // Ambil data Topik Utama

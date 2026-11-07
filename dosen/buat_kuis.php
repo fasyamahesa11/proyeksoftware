@@ -51,6 +51,7 @@ include __DIR__ . '/../includes/header.php';
                 <form method="POST">
                     <input type="hidden" name="mapel_id" value="<?= $mapel_id ?>">
                     <input type="hidden" name="pertemuan_id" value="<?= $pertemuan_id ?>">
+                    <input type="hidden" name="kelas_id" value="<?= $_GET['kelas_id'] ?>">).
                     
                     <div class="mb-3">
                         <label class="form-label fw-bold">Judul Kuis</label>
