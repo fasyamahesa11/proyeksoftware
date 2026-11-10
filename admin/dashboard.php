@@ -253,6 +253,12 @@ include __DIR__ . '/../includes/header.php';
                                     <div class="action-tile-text">Kelola Mapel</div>
                                 </a>
                             </div>
+                            <div class="col-sm-6 col-lg-4">
+                                <a href="<?= baseUrl() ?>/admin/absensi/index.php" class="action-tile">
+                                    <div class="action-tile-icon text-success"><i class="bi bi-calendar-check-fill"></i></div>
+                                    <div class="action-tile-text">Monitoring Presensi</div>
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>

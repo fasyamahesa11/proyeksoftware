@@ -24,6 +24,10 @@ $total_materi = mysqli_fetch_assoc($q_materi)['total'] ?? 0;
 $q_tugas = mysqli_query($koneksi, "SELECT COUNT(*) as total FROM tugas t JOIN kelas k ON k.id = t.kelas_id WHERE k.dosen_id = $dosen_id");
 $total_tugas = mysqli_fetch_assoc($q_tugas)['total'] ?? 0;
 
+// D. Total Sesi Mengajar (Presensi Dosen)
+$q_ajar = mysqli_query($koneksi, "SELECT COUNT(*) as total FROM absensi_dosen WHERE dosen_id = $dosen_id AND status = 'Hadir'");
+$total_ajar = mysqli_fetch_assoc($q_ajar)['total'] ?? 0;
+
 // 3. Ambil Mapel yang diampu (dari tabel kelas)
 $stmt = mysqli_prepare($koneksi, 
     "SELECT k.id AS kelas_id, k.kode_kelas, mp.nama_mapel, mp.deskripsi
@@ -60,8 +64,8 @@ include __DIR__ . '/../includes/header.php';
 
             <!-- KOTAK STATISTIK -->
             <div class="row g-3 mb-4 animate-in animate-delay-1">
-                <div class="col-md-4">
-                    <div class="card-modern d-flex align-items-center gap-3">
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card-modern d-flex align-items-center gap-3 h-100">
                         <div style="width:50px;height:50px;border-radius:12px;background:rgba(37,99,235,0.1);color:#2563eb;display:flex;align-items:center;justify-content:center;font-size:1.5rem;">
                             <i class="bi bi-door-open-fill"></i>
                         </div>
@@ -71,9 +75,20 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                 </div>
-                <div class="col-md-4">
-                    <div class="card-modern d-flex align-items-center gap-3">
+                <div class="col-sm-6 col-xl-3">
+                    <a href="<?= baseUrl() ?>/dosen/DaftarHadir/index.php" class="card-modern d-flex align-items-center gap-3 h-100 text-decoration-none">
                         <div style="width:50px;height:50px;border-radius:12px;background:rgba(16,185,129,0.1);color:#10b981;display:flex;align-items:center;justify-content:center;font-size:1.5rem;">
+                            <i class="bi bi-person-check-fill"></i>
+                        </div>
+                        <div>
+                            <div class="text-muted small fw-bold">Sesi Mengajar</div>
+                            <div class="fs-3 fw-bold text-dark"><?= $total_ajar ?></div>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card-modern d-flex align-items-center gap-3 h-100">
+                        <div style="width:50px;height:50px;border-radius:12px;background:rgba(14,165,233,0.1);color:#0284c7;display:flex;align-items:center;justify-content:center;font-size:1.5rem;">
                             <i class="bi bi-file-earmark-text-fill"></i>
                         </div>
                         <div>
@@ -82,8 +97,8 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                 </div>
-                <div class="col-md-4">
-                    <div class="card-modern d-flex align-items-center gap-3">
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card-modern d-flex align-items-center gap-3 h-100">
                         <div style="width:50px;height:50px;border-radius:12px;background:rgba(245,158,11,0.1);color:#f59e0b;display:flex;align-items:center;justify-content:center;font-size:1.5rem;">
                             <i class="bi bi-clipboard-check-fill"></i>
                         </div>

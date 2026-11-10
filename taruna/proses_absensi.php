@@ -59,13 +59,27 @@ $stmt = mysqli_prepare($koneksi,
 mysqli_stmt_bind_param($stmt, "iiss", $pertemuan_id, $taruna_id, $status, $status);
 
 if (mysqli_stmt_execute($stmt)) {
-    $_SESSION['success'] = "Absensi berhasil dicatat sebagai: <strong>$status</strong>.";
+    mysqli_stmt_close($stmt);
+
+    // Ambil info nama taruna dan pertemuan untuk teks notifikasi yang informatif
+    $nama_taruna = $_SESSION['nama_lengkap'] ?? 'Taruna';
+    $q_info = mysqli_query($koneksi, "SELECT p.nama_pertemuan, mp.nama_mapel 
+                                      FROM pertemuan p 
+                                      JOIN mata_pelajaran mp ON mp.id = p.mapel_id 
+                                      WHERE p.id = $pertemuan_id LIMIT 1");
+    $info = mysqli_fetch_assoc($q_info);
+    $nama_pertemuan = $info['nama_pertemuan'] ?? 'Pertemuan';
+    $nama_mapel     = $info['nama_mapel'] ?? 'Mata Pelajaran';
+
+    // 1. Notifikasi ke Dosen pengampu
+    notifKeDosenKelas($koneksi, $kelas_id, "Presensi Taruna", "$nama_taruna mengisi daftar hadir ($status) pada $nama_mapel - $nama_pertemuan.", "/dosen/DaftarHadir/index.php?kelas_id=$kelas_id");
+
+    // 2. Notifikasi konfirmasi ke Taruna yang bersangkutan
+    kirimNotifikasi($koneksi, $user_id, "Presensi Berhasil Dicatat", "Presensi Anda pada $nama_mapel ($nama_pertemuan) telah tersimpan dengan status $status.", "/taruna/DaftarHadir/index.php");
+
+    $_SESSION['success'] = "Presensi berhasil dicatat sebagai: <strong>$status</strong>.";
 } else {
-if (mysqli_stmt_execute($stmt)) {
-    notifKeDosenKelas($koneksi, $kelas_id, "Absensi Baru", "Taruna telah mengisi daftar hadir ($status).", "/dosen/kelas.php?kelas_id=$kelas_id");
-    $_SESSION['success'] = "Absensi berhasil dicatat!";
-}
-    $_SESSION['error'] = "Gagal menyimpan absensi.";
+    $_SESSION['error'] = "Gagal menyimpan absensi: " . mysqli_error($koneksi);
 }
 
 header("Location: kelas.php?kelas_id=$kelas_id");

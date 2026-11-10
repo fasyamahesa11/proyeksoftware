@@ -281,8 +281,13 @@ if ($user_id_nav > 0) {
                 </div>
                 <div style="max-height: 300px; overflow-y: auto;">
                     <?php if (count($notifs) > 0): ?>
-                        <?php foreach ($notifs as $n): ?>
-                            <a href="<?= $n['link'] ? $base_url . $n['link'] : '#' ?>" class="dropdown-item p-3 border-bottom d-flex gap-3 <?= $n['is_read'] == 0 ? 'bg-light' : '' ?>" style="white-space: normal;">
+                        <?php foreach ($notifs as $n): 
+                            $notif_href = '#';
+                            if (!empty($n['link'])) {
+                                $notif_href = (strpos($n['link'], $base_url) === 0) ? $n['link'] : ($base_url . '/' . ltrim($n['link'], '/'));
+                            }
+                        ?>
+                            <a href="<?= $notif_href ?>" class="dropdown-item p-3 border-bottom d-flex gap-3 <?= $n['is_read'] == 0 ? 'bg-light' : '' ?>" style="white-space: normal;">
                                 <div class="mt-1">
                                     <i class="bi bi-info-circle-fill text-primary"></i>
                                 </div>

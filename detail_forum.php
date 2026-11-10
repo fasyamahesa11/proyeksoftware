@@ -16,17 +16,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = mysqli_prepare($koneksi, "INSERT INTO forum_balasan (forum_id, user_id, isi) VALUES (?, ?, ?)");
         mysqli_stmt_bind_param($stmt, "iis", $forum_id, $user_id, $isi_balasan);
         mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+
+        // Ambil info forum & kelas untuk pengiriman notifikasi
+        $q_forum_info = mysqli_query($koneksi, "SELECT f.kelas_id, f.judul, f.user_id AS pembuat_id FROM forum f WHERE f.id = $forum_id LIMIT 1");
+        $info = mysqli_fetch_assoc($q_forum_info);
+        $forum_kelas_id = $info['kelas_id'] ?? 0;
+        $forum_judul    = $info['judul'] ?? 'Diskusi';
+        $nama_sender    = $_SESSION['nama_lengkap'] ?? 'User';
+
+        if ($_SESSION['role'] === 'taruna') {
+            notifKeDosenKelas($koneksi, $forum_kelas_id, "Balasan Forum: $forum_judul", "$nama_sender membalas diskusi: '$forum_judul'.", "/detail_forum.php?forum_id=$forum_id&kelas_id=$forum_kelas_id");
+        } elseif ($_SESSION['role'] === 'dosen') {
+            notifKeTarunaDiKelas($koneksi, $forum_kelas_id, "Balasan Forum dari Dosen", "Dosen ($nama_sender) membalas diskusi: '$forum_judul'.", "/detail_forum.php?forum_id=$forum_id&kelas_id=$forum_kelas_id");
+        }
         
         $_SESSION['success'] = "Balasan berhasil dikirim!";
         header("Location: detail_forum.php?forum_id=$forum_id&mapel_id=$mapel_id");
         exit;
-    }
-    // Setelah insert forum_balasan
-    $q_forum_info = mysqli_query($koneksi, "SELECT f.kelas_id, f.judul FROM forum f WHERE f.id = $forum_id");
-    $info = mysqli_fetch_assoc($q_forum_info);
-
-    if ($_SESSION['role'] === 'taruna') {
-        notifKeDosenKelas($koneksi, $info['kelas_id'], "Balasan Forum", "Taruna membalas diskusi: {$info['judul']}.", "/detail_forum.php?forum_id=$forum_id&kelas_id={$info['kelas_id']}");
     }
 }
 

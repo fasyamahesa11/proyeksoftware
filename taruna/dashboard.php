@@ -89,10 +89,32 @@ include __DIR__ . '/../includes/header.php';
         <main class="app-content">
             
             <div class="page-header animate-in mb-4">
-                <h1 class="mb-1" style="font-size: 1.8rem; font-weight: 800;">Halo, <?= e($_SESSION['nama_lengkap']) ?> 👋</h1>
-                <div class="d-flex flex-wrap gap-2 mt-2">
-                    <span class="badge bg-light text-dark border p-2"><i class="bi bi-person-badge me-1"></i> NPM: <strong><?= e($data_taruna['nit'] ?? '-') ?></strong></span>
-                    <span class="badge bg-light text-dark border p-2"><i class="bi bi-mortarboard me-1"></i> Jurusan: <strong><?= e($jurusan_taruna) ?></strong></span>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div>
+                        <h1 class="mb-1" style="font-size: 1.8rem; font-weight: 800;">Halo, <?= e($_SESSION['nama_lengkap']) ?> 👋</h1>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            <span class="badge bg-light text-dark border p-2"><i class="bi bi-person-badge me-1"></i> NPM: <strong><?= e($data_taruna['nit'] ?? '-') ?></strong></span>
+                            <span class="badge bg-light text-dark border p-2"><i class="bi bi-mortarboard me-1"></i> Jurusan: <strong><?= e($jurusan_taruna) ?></strong></span>
+                        </div>
+                    </div>
+                    <?php
+                    $taruna_id_dash = (int)($data_taruna['taruna_id'] ?? 0);
+                    $q_abs_dash = mysqli_query($koneksi, "SELECT SUM(CASE WHEN status='Hadir' THEN 1 ELSE 0 END) AS hadir, COUNT(*) AS total FROM absensi WHERE taruna_id = $taruna_id_dash");
+                    $abs_dash = mysqli_fetch_assoc($q_abs_dash);
+                    $hadir_dash = (int)($abs_dash['hadir'] ?? 0);
+                    $total_dash = (int)($abs_dash['total'] ?? 0);
+                    $pct_dash   = ($total_dash > 0) ? round(($hadir_dash / $total_dash) * 100) : 100;
+                    ?>
+                    <a href="<?= baseUrl() ?>/taruna/DaftarHadir/index.php" class="card p-2 px-3 border rounded-3 bg-white shadow-sm text-decoration-none d-flex flex-row align-items-center gap-3">
+                        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(37,99,235,0.1); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                            <i class="bi bi-calendar-check"></i>
+                        </div>
+                        <div>
+                            <small class="text-muted d-block" style="font-size: 0.75rem;">Kehadiran Anda</small>
+                            <span class="fw-bold <?= $pct_dash >= 80 ? 'text-success' : 'text-danger' ?>"><?= $pct_dash ?>% Hadir (<?= $hadir_dash ?> Sesi)</span>
+                        </div>
+                        <i class="bi bi-chevron-right text-muted small ms-2"></i>
+                    </a>
                 </div>
             </div>
 

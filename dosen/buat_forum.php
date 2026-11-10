@@ -1,39 +1,47 @@
 <?php
 require_once __DIR__ . '/../koneksi.php';
-// Ubah cekRole di bawah ini sesuai folder (taruna/dosen)
 cekRole('dosen'); 
 
-$mapel_id = (int)$_GET['mapel_id'];
-$kelas_id = (int)$_POST['kelas_id'];
-$pertemuan_id = (int)$_GET['pertemuan_id'];
+$mapel_id     = (int)($_GET['mapel_id'] ?? $_POST['mapel_id'] ?? 0);
+$kelas_id     = (int)($_GET['kelas_id'] ?? $_POST['kelas_id'] ?? 0);
+$pertemuan_id = (int)($_GET['pertemuan_id'] ?? $_POST['pertemuan_id'] ?? 0);
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $judul = trim($_POST['judul']);
-    $isi = trim($_POST['isi']);
+    $judul = trim($_POST['judul'] ?? '');
+    $isi   = trim($_POST['isi'] ?? '');
     $user_id = $_SESSION['user_id'];
 
     if (!empty($judul) && !empty($isi)) {
-        // Simpan dengan pertemuan_id
-        $stmt = mysqli_prepare($koneksi, "INSERT INTO forum (mapel_id, pertemuan_id, user_id, judul, isi) VALUES (?, ?, ?, ?, ?)");
-        mysqli_stmt_bind_param($stmt, "iiiss", $mapel_id, $pertemuan_id, $user_id, $judul, $isi);
-        
-        if ($role_pembuat === 'dosen') {
-            notifKeTarunaDiKelas($koneksi, $kelas_id, "Forum Baru", "Dosen memulai diskusi: $judul.", "/detail_forum.php?forum_id=$forum_id&kelas_id=$kelas_id");
-        }
+        $stmt = mysqli_prepare($koneksi, "INSERT INTO forum (mapel_id, kelas_id, pertemuan_id, user_id, judul, isi) VALUES (?, ?, ?, ?, ?, ?)");
+        mysqli_stmt_bind_param($stmt, "iiiiss", $mapel_id, $kelas_id, $pertemuan_id, $user_id, $judul, $isi);
         
         if (mysqli_stmt_execute($stmt)) {
-            $_SESSION['success'] = "Topik diskusi berhasil dibuat!";
-            header("Location: kelas.php?mapel_id=$mapel_id");
+            $forum_id = mysqli_insert_id($koneksi);
+            mysqli_stmt_close($stmt);
+
+            // Aktifkan flag ada_forum pada pertemuan jika ada
+            if ($pertemuan_id > 0) {
+                mysqli_query($koneksi, "UPDATE pertemuan SET ada_forum = 1 WHERE id = $pertemuan_id");
+            }
+
+            // Notifikasi ke Taruna di kelas
+            notifKeTarunaDiKelas($koneksi, $kelas_id, "Forum Baru: $judul", "Dosen memulai topik diskusi baru: '$judul'.", "/detail_forum.php?forum_id=$forum_id&kelas_id=$kelas_id");
+
+            $_SESSION['success'] = "Topik diskusi berhasil dibuat dan notifikasi telah dikirim ke Taruna!";
+            header("Location: kelas.php?kelas_id=$kelas_id");
             exit;
+        } else {
+            $error = "Gagal membuat topik diskusi: " . mysqli_error($koneksi);
         }
     } else {
         $error = "Judul dan isi topik wajib diisi.";
     }
 }
 
-$page_title = 'Buat Topik Forum'; $menu_active = 'dashboard';
-$branding = require __DIR__ . '/../config/branding.php';
+$page_title  = 'Buat Topik Forum'; 
+$menu_active = 'dashboard';
+$branding    = require __DIR__ . '/../config/branding.php';
 include __DIR__ . '/../includes/header.php';
 ?>
 <div class="app-wrapper">
@@ -41,21 +49,38 @@ include __DIR__ . '/../includes/header.php';
     <div class="app-main">
         <?php include __DIR__ . '/../includes/navbar.php'; ?>
         <main class="app-content">
-            <div class="card-modern animate-in">
-                <h3 class="fw-bold mb-4">Mulai Diskusi Baru</h3>
-                <?php if ($error): ?><div class="alert alert-danger"><?= $error ?></div><?php endif; ?>
+            <div class="card-modern animate-in" style="max-width: 800px; margin: 0 auto;">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h3 class="fw-bold mb-1">Mulai Diskusi Baru</h3>
+                        <p class="text-muted small mb-0">Diskusikan materi atau pertanyaan bersama Taruna/i di kelas.</p>
+                    </div>
+                    <a href="kelas.php?kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Kembali
+                    </a>
+                </div>
+
+                <?php if ($error): ?>
+                    <div class="alert alert-danger"><i class="bi bi-exclamation-circle me-2"></i><?= $error ?></div>
+                <?php endif; ?>
                 
                 <form method="POST">
+                    <input type="hidden" name="mapel_id" value="<?= $mapel_id ?>">
+                    <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
+                    <input type="hidden" name="pertemuan_id" value="<?= $pertemuan_id ?>">
+
                     <div class="mb-3">
-                        <label class="form-label fw-bold">Judul Topik</label>
-                        <input type="text" name="judul" class="form-control" placeholder="cth: Tanya jawab materi minggu lalu" required>
+                        <label class="form-label fw-bold small">Judul Topik <span class="text-danger">*</span></label>
+                        <input type="text" name="judul" class="form-control" placeholder="Contoh: Tanya Jawab Aerodinamika Bagian 1" required>
                     </div>
                     <div class="mb-4">
-                        <label class="form-label fw-bold">Isi Diskusi</label>
-                        <textarea name="isi" class="form-control" rows="5" placeholder="Tulis pertanyaan atau pendapat Anda di sini..." required></textarea>
+                        <label class="form-label fw-bold small">Isi Pembahasan <span class="text-danger">*</span></label>
+                        <textarea name="isi" class="form-control" rows="6" placeholder="Tuliskan pokok bahasan atau panduan diskusi..." required></textarea>
                     </div>
-                    <button type="submit" class="btn-modern primary"><i class="bi bi-send"></i> Kirim Topik</button>
-                    <a href="kelas.php?mapel_id=<?= $mapel_id ?>" class="btn-modern ghost">Batal</a>
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="kelas.php?kelas_id=<?= $kelas_id ?>" class="btn btn-light px-4">Batal</a>
+                        <button type="submit" class="btn btn-primary px-4 fw-bold"><i class="bi bi-send me-1"></i> Terbitkan Diskusi</button>
+                    </div>
                 </form>
             </div>
         </main>

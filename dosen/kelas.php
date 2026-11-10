@@ -103,7 +103,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="accordion animate-in animate-delay-1" id="accordionPertemuan">
                 <?php if (mysqli_num_rows($list_pertemuan) > 0): ?>
                     <?php $no = 1; while ($p = mysqli_fetch_assoc($list_pertemuan)): ?>
-                        <div class="accordion-item">
+                        <div class="accordion-item" id="pertemuan-<?= $p['id'] ?>">
                             <div class="accordion-header-custom">
                                 <div class="accordion-title" data-bs-toggle="collapse" data-bs-target="#collapsePertemuan<?= $p['id'] ?>" aria-expanded="<?= $no == 1 ? 'true' : 'false' ?>">
                                     <div>
@@ -123,6 +123,65 @@ include __DIR__ . '/../includes/header.php';
                             <div id="collapsePertemuan<?= $p['id'] ?>" class="accordion-collapse collapse <?= $no == 1 ? 'show' : '' ?>" data-bs-parent="#accordionPertemuan">
                                 <div class="accordion-body bg-white p-4">
                                     
+                                    <!-- ================= KARTU PRESENSI MENGAJAR DOSEN ================= -->
+                                    <?php
+                                    $q_presensi_dosen = mysqli_query($koneksi, "SELECT * FROM absensi_dosen WHERE pertemuan_id = {$p['id']} AND dosen_id = (SELECT id FROM dosen WHERE user_id = $user_id LIMIT 1) LIMIT 1");
+                                    $presensi_dosen = mysqli_fetch_assoc($q_presensi_dosen);
+                                    ?>
+                                    <div class="card p-3 mb-4 rounded-3 <?= $presensi_dosen ? 'bg-success-subtle border-success' : 'bg-light border' ?>" style="border-left: 5px solid <?= $presensi_dosen ? '#10b981' : '#3b82f6' ?> !important;">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                                            <div class="d-flex align-items-start gap-3">
+                                                <div style="width: 44px; height: 44px; border-radius: 12px; background: <?= $presensi_dosen ? '#10b981' : '#3b82f6' ?>; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0;">
+                                                    <i class="bi <?= $presensi_dosen ? 'bi-person-check-fill' : 'bi-person-badge' ?>"></i>
+                                                </div>
+                                                <div>
+                                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                        <h6 class="fw-bold mb-0 text-dark">Presensi Mengajar Instruktur:</h6>
+                                                        <?php if ($presensi_dosen): ?>
+                                                            <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i><?= e($presensi_dosen['status']) ?> (<?= e($presensi_dosen['metode']) ?>)</span>
+                                                            <span class="badge bg-light text-dark border"><i class="bi bi-clock me-1"></i>Masuk: <?= date('H:i', strtotime($presensi_dosen['waktu_masuk'])) ?></span>
+                                                            <?php if (!empty($presensi_dosen['waktu_selesai'])): ?>
+                                                                <span class="badge bg-light text-dark border">Selesai: <?= date('H:i', strtotime($presensi_dosen['waktu_selesai'])) ?></span>
+                                                            <?php else: ?>
+                                                                <span class="badge bg-warning text-dark"><i class="bi bi-broadcast me-1"></i>Sesi Sedang Berlangsung</span>
+                                                            <?php endif; ?>
+                                                        <?php else: ?>
+                                                            <span class="badge bg-secondary"><i class="bi bi-clock me-1"></i>Belum Presensi</span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                    <?php if ($presensi_dosen && !empty($presensi_dosen['materi_disampaikan'])): ?>
+                                                        <div class="small text-muted mt-2">
+                                                            <strong>Jurnal Pembahasan:</strong> <?= e($presensi_dosen['materi_disampaikan']) ?>
+                                                        </div>
+                                                    <?php elseif (!$presensi_dosen): ?>
+                                                        <small class="text-muted d-block mt-1">Silakan lakukan presensi mengajar dan masukkan jurnal topik ajar pertemuan ini.</small>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </div>
+                                            <div class="d-flex gap-2 align-items-center">
+                                                <?php if (!$presensi_dosen): ?>
+                                                    <button type="button" class="btn btn-sm btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#modalPresensiDosen<?= $p['id'] ?>">
+                                                        <i class="bi bi-pencil-square me-1"></i> Presensi Mengajar
+                                                    </button>
+                                                <?php else: ?>
+                                                    <?php if (empty($presensi_dosen['waktu_selesai'])): ?>
+                                                        <form action="proses_absensi_dosen.php" method="POST" class="d-inline">
+                                                            <input type="hidden" name="aksi" value="checkout">
+                                                            <input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>">
+                                                            <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger fw-bold" onclick="return confirm('Selesaikan sesi mengajar pertemuan ini?')">
+                                                                <i class="bi bi-box-arrow-right me-1"></i> Selesai
+                                                            </button>
+                                                        </form>
+                                                    <?php endif; ?>
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalPresensiDosen<?= $p['id'] ?>" title="Edit Jurnal">
+                                                        <i class="bi bi-pencil me-1"></i> Edit Jurnal
+                                                    </button>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <?php $ada_aktivitas = ($p['ada_materi'] || $p['ada_tugas'] || $p['ada_kuis'] || $p['ada_absensi'] || $p['ada_forum']); ?>
                                     
                                     <?php if (!$ada_aktivitas): ?>
@@ -171,11 +230,96 @@ include __DIR__ . '/../includes/header.php';
                                             </div>
                                             <?php endif; ?>
 
-                                            <!-- TAB DAFTAR HADIR -->
-                                            <?php if ($p['ada_absensi']): ?>
+                                            <!-- TAB DAFTAR HADIR (TARUNA) -->
+                                            <?php if ($p['ada_absensi']): 
+                                                $sekarang_absen = date('Y-m-d H:i:s');
+                                                $is_absen_buka = false;
+                                                if ($p['status_absensi'] === 'buka' || ($p['absensi_buka'] && $p['absensi_tutup'] && $sekarang_absen >= $p['absensi_buka'] && $sekarang_absen <= $p['absensi_tutup'])) {
+                                                    $is_absen_buka = true;
+                                                }
+                                            ?>
                                             <div class="tab-pane fade" id="absensi-<?= $p['id'] ?>">
-                                                <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2"><h6 class="fw-bold mb-0 text-primary">Sesi Daftar Hadir</h6><button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAbsen<?= $p['id'] ?>">Atur Waktu</button></div>
-                                                <div class="table-responsive"><table class="table table-bordered table-sm align-middle"><thead class="table-light"><tr><th>Nama Taruna</th><th class="text-center">Status</th><th class="text-center">Waktu</th></tr></thead><tbody><?php $q_taruna = mysqli_query($koneksi, "SELECT t.id AS taruna_id, u.nama_lengkap FROM taruna t JOIN users u ON u.id = t.user_id WHERE u.status = 'aktif' ORDER BY u.nama_lengkap ASC"); while($tr = mysqli_fetch_assoc($q_taruna)): $q_absen = mysqli_query($koneksi, "SELECT status, waktu_absen FROM absensi WHERE pertemuan_id = {$p['id']} AND taruna_id = {$tr['taruna_id']}"); $absen = mysqli_fetch_assoc($q_absen); ?><tr><td><?= e($tr['nama_lengkap']) ?></td><td class="text-center"><?= $absen ? "<span class='badge bg-success'>{$absen['status']}</span>" : "<span class='badge bg-secondary'>Belum</span>" ?></td><td class="text-center small text-muted"><?= $absen ? date('H:i', strtotime($absen['waktu_absen'])) : '-' ?></td></tr><?php endwhile; ?></tbody></table></div>
+                                                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 border-bottom pb-2 gap-2">
+                                                    <div>
+                                                        <h6 class="fw-bold mb-0 text-primary"><i class="bi bi-calendar-check me-1"></i>Daftar Hadir Taruna/i</h6>
+                                                        <small class="text-muted">
+                                                            Status Sesi: 
+                                                            <?php if ($is_absen_buka): ?>
+                                                                <span class="badge bg-success"><i class="bi bi-unlock-fill me-1"></i>Sedang Dibuka</span>
+                                                                <?php if (!empty($p['absensi_tutup'])): ?>
+                                                                    s/d <?= date('d M Y, H:i', strtotime($p['absensi_tutup'])) ?>
+                                                                <?php endif; ?>
+                                                            <?php else: ?>
+                                                                <span class="badge bg-secondary"><i class="bi bi-lock-fill me-1"></i>Ditutup</span>
+                                                            <?php endif; ?>
+                                                        </small>
+                                                    </div>
+                                                    <div class="d-flex gap-2">
+                                                        <a href="toggle_absensi.php?id=<?= $p['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm <?= $is_absen_buka ? 'btn-outline-danger' : 'btn-success' ?>">
+                                                            <i class="bi <?= $is_absen_buka ? 'bi-lock-fill' : 'bi-unlock-fill' ?> me-1"></i> <?= $is_absen_buka ? 'Tutup Sesi' : 'Buka Cepat (2 Jam)' ?>
+                                                        </a>
+                                                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAbsen<?= $p['id'] ?>">
+                                                            <i class="bi bi-clock me-1"></i> Atur Waktu
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <div class="table-responsive">
+                                                    <table class="table table-bordered table-sm align-middle">
+                                                        <thead class="table-light">
+                                                            <tr>
+                                                                <th>Nama Taruna</th>
+                                                                <th class="text-center">Status</th>
+                                                                <th class="text-center">Waktu</th>
+                                                                <th class="text-center">Ubah Status</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <?php 
+                                                            $jurusan_filter = ($mapel['jurusan'] ?? 'Semua') === 'Semua' ? "" : "AND t.jurusan = '{$mapel['jurusan']}'";
+                                                            $q_taruna = mysqli_query($koneksi, "SELECT t.id AS taruna_id, t.nit, u.nama_lengkap FROM taruna t JOIN users u ON u.id = t.user_id WHERE u.status = 'aktif' $jurusan_filter ORDER BY u.nama_lengkap ASC"); 
+                                                            if (mysqli_num_rows($q_taruna) > 0):
+                                                                while($tr = mysqli_fetch_assoc($q_taruna)): 
+                                                                    $q_absen = mysqli_query($koneksi, "SELECT status, waktu_absen FROM absensi WHERE pertemuan_id = {$p['id']} AND taruna_id = {$tr['taruna_id']} LIMIT 1"); 
+                                                                    $absen = mysqli_fetch_assoc($q_absen); 
+                                                                    $st = $absen['status'] ?? 'Belum';
+                                                            ?>
+                                                                <tr>
+                                                                    <td>
+                                                                        <div class="fw-semibold text-dark"><?= e($tr['nama_lengkap']) ?></div>
+                                                                        <small class="text-muted">NPM: <?= e($tr['nit']) ?></small>
+                                                                    </td>
+                                                                    <td class="text-center">
+                                                                        <span class="badge <?= $st === 'Hadir' ? 'bg-success' : ($st === 'Izin' ? 'bg-warning text-dark' : ($st === 'Sakit' ? 'bg-info text-dark' : ($st === 'Alpha' ? 'bg-danger' : 'bg-secondary'))) ?>">
+                                                                            <?= $st ?>
+                                                                        </span>
+                                                                    </td>
+                                                                    <td class="text-center small text-muted">
+                                                                        <?= $absen && $absen['waktu_absen'] ? date('H:i', strtotime($absen['waktu_absen'])) : '-' ?>
+                                                                    </td>
+                                                                    <td class="text-center">
+                                                                        <form action="proses_ubah_absensi_taruna.php" method="POST" class="d-inline-flex gap-1 align-items-center">
+                                                                            <input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>">
+                                                                            <input type="hidden" name="taruna_id" value="<?= $tr['taruna_id'] ?>">
+                                                                            <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
+                                                                            <select name="status" class="form-select form-select-sm" style="width: auto; font-size: 0.75rem; padding: 2px 6px;">
+                                                                                <option value="Hadir" <?= $st === 'Hadir' ? 'selected' : '' ?>>Hadir</option>
+                                                                                <option value="Izin" <?= $st === 'Izin' ? 'selected' : '' ?>>Izin</option>
+                                                                                <option value="Sakit" <?= $st === 'Sakit' ? 'selected' : '' ?>>Sakit</option>
+                                                                                <option value="Alpha" <?= $st === 'Alpha' ? 'selected' : '' ?>>Alpha</option>
+                                                                            </select>
+                                                                            <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2" title="Simpan status">
+                                                                                <i class="bi bi-check"></i>
+                                                                            </button>
+                                                                        </form>
+                                                                    </td>
+                                                                </tr>
+                                                            <?php endwhile; 
+                                                            else: ?>
+                                                                <tr><td colspan="4" class="text-center py-3 text-muted">Belum ada taruna terdaftar di kelas ini.</td></tr>
+                                                            <?php endif; ?>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
                                             </div>
                                             <?php endif; ?>
 
@@ -329,6 +473,163 @@ include __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
                     <div class="modal-footer border-0 pt-0"><button type="submit" class="btn btn-primary fw-bold">Upload Semua</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL BUAT TUGAS -->
+    <div class="modal fade" id="modalBuatTugas<?= $p['id'] ?>" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
+                <form action="proses_buat_tugas.php" method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="mapel_id" value="<?= $mapel['mapel_id'] ?>">
+                    <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
+                    <input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>">
+
+                    <div class="modal-header border-0 pb-0">
+                        <h5 class="modal-title fw-bold">Buat Tugas Baru</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Judul Tugas <span class="text-danger">*</span></label>
+                            <input type="text" name="judul" class="form-control" placeholder="Contoh: Analisis Gaya Angkat Sayap Pesawat" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Instruksi Tugas</label>
+                            <textarea name="instruksi" class="form-control" rows="3" placeholder="Tuliskan petunjuk pengerjaan tugas..."></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Batas Waktu Pengumpulan (Deadline) <span class="text-danger">*</span></label>
+                            <input type="datetime-local" name="deadline" class="form-control" required value="<?= date('Y-m-d\TH:i', strtotime('+7 days')) ?>">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">File Lampiran (Opsional)</label>
+                            <input type="file" name="file_lampiran" class="form-control">
+                            <small class="text-muted">Format didukung: PDF, DOCX, ZIP.</small>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 pt-0">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary fw-bold px-4">Terbitkan Tugas</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ATUR JADWAL ABSENSI TARUNA -->
+    <div class="modal fade" id="modalAbsen<?= $p['id'] ?>" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
+                <form action="proses_atur_absensi.php" method="POST">
+                    <input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>">
+                    <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
+
+                    <div class="modal-header border-0 pb-0">
+                        <h5 class="modal-title fw-bold">Atur Jadwal Presensi Taruna/i</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="text-muted small mb-3">Tentukan rentang waktu bagi Taruna untuk mengisi presensi pada <strong><?= e($p['nama_pertemuan']) ?></strong>.</p>
+                        
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Waktu Buka Presensi <span class="text-danger">*</span></label>
+                            <input type="datetime-local" name="absensi_buka" class="form-control" required 
+                                   value="<?= !empty($p['absensi_buka']) ? date('Y-m-d\TH:i', strtotime($p['absensi_buka'])) : date('Y-m-d\TH:i') ?>">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Waktu Tutup Presensi <span class="text-danger">*</span></label>
+                            <input type="datetime-local" name="absensi_tutup" class="form-control" required 
+                                   value="<?= !empty($p['absensi_tutup']) ? date('Y-m-d\TH:i', strtotime($p['absensi_tutup'])) : date('Y-m-d\TH:i', strtotime('+2 hours')) ?>">
+                        </div>
+                        <div class="alert alert-info small py-2 mb-0">
+                            <i class="bi bi-bell-fill me-1"></i> Taruna di kelas ini akan menerima notifikasi bahwa presensi telah dibuka.
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 pt-0">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary fw-bold px-4">Simpan Jadwal</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PRESENSI MENGAJAR DOSEN -->
+    <?php
+    $q_ad_modal = mysqli_query($koneksi, "SELECT * FROM absensi_dosen WHERE pertemuan_id = {$p['id']} AND dosen_id = (SELECT id FROM dosen WHERE user_id = $user_id LIMIT 1) LIMIT 1");
+    $ad_modal = mysqli_fetch_assoc($q_ad_modal);
+    ?>
+    <div class="modal fade" id="modalPresensiDosen<?= $p['id'] ?>" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
+                <form action="proses_absensi_dosen.php" method="POST">
+                    <input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>">
+                    <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
+                    <input type="hidden" name="redirect" value="kelas">
+
+                    <div class="modal-header border-bottom">
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0">Presensi Mengajar Instruktur</h5>
+                            <small class="text-muted"><?= e($mapel['nama_mapel']) ?> - <?= e($p['nama_pertemuan']) ?></small>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Status Kehadiran Instruktur <span class="text-danger">*</span></label>
+                            <select name="status" class="form-select" required>
+                                <option value="Hadir" <?= ($ad_modal['status'] ?? '') === 'Hadir' ? 'selected' : '' ?>>Hadir Mengajar</option>
+                                <option value="Izin" <?= ($ad_modal['status'] ?? '') === 'Izin' ? 'selected' : '' ?>>Izin Resmi</option>
+                                <option value="Sakit" <?= ($ad_modal['status'] ?? '') === 'Sakit' ? 'selected' : '' ?>>Sakit</option>
+                                <option value="Tugas Luar" <?= ($ad_modal['status'] ?? '') === 'Tugas Luar' ? 'selected' : '' ?>>Tugas Luar / Flight Training</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Metode Pembelajaran <span class="text-danger">*</span></label>
+                            <select name="metode" class="form-select" required>
+                                <option value="Tatap Muka" <?= ($ad_modal['metode'] ?? '') === 'Tatap Muka' ? 'selected' : '' ?>>Tatap Muka di Kelas</option>
+                                <option value="Daring" <?= ($ad_modal['metode'] ?? '') === 'Daring' ? 'selected' : '' ?>>Daring (Online / Video Conference)</option>
+                                <option value="Praktik/Simulator" <?= ($ad_modal['metode'] ?? '') === 'Praktik/Simulator' ? 'selected' : '' ?>>Praktik / Flight Simulator / Hanggar</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Jurnal Materi yang Disampaikan <span class="text-danger">*</span></label>
+                            <textarea name="materi_disampaikan" class="form-control" rows="3" placeholder="Contoh: Pengenalan Cockpit Instruments, Altimeter, Airspeed Indicator dan latihan kalkulasi." required><?= e($ad_modal['materi_disampaikan'] ?? '') ?></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Catatan Perkuliahan (Opsional)</label>
+                            <input type="text" name="catatan" class="form-control" placeholder="Contoh: Seluruh taruna hadir tepat waktu, pemahaman modul 90%" value="<?= e($ad_modal['catatan'] ?? '') ?>">
+                        </div>
+
+                        <?php if (empty($ad_modal)): ?>
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" name="auto_buka_taruna" id="autoBukaKelas<?= $p['id'] ?>" checked>
+                                    <label class="form-check-label fw-semibold small" for="autoBukaKelas<?= $p['id'] ?>">
+                                        Otomatis Buka Presensi untuk Seluruh Taruna
+                                    </label>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <label class="small text-muted mb-0">Durasi Buka:</label>
+                                    <select name="durasi_taruna" class="form-select form-select-sm" style="width: auto;">
+                                        <option value="30">30 Menit</option>
+                                        <option value="60" selected>60 Menit</option>
+                                        <option value="120">2 Jam</option>
+                                        <option value="480">Sepanjang Hari (8 Jam)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                    <div class="modal-footer border-top">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary fw-bold px-4">
+                            <i class="bi bi-save me-1"></i> Simpan Presensi Mengajar
+                        </button>
+                    </div>
                 </form>
             </div>
         </div>

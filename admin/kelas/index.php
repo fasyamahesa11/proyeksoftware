@@ -17,8 +17,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_dosen'])) {
     $stmt = mysqli_prepare($koneksi, "UPDATE kelas SET dosen_id = ? WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "ii", $dosen_id_val, $kelas_id);
     mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+
+    if ($dosen_id > 0) {
+        $q_info = mysqli_query($koneksi, "SELECT k.kode_kelas, mp.nama_mapel FROM kelas k JOIN mata_pelajaran mp ON mp.id = k.mapel_id WHERE k.id = $kelas_id LIMIT 1");
+        $info = mysqli_fetch_assoc($q_info);
+        $nama_mapel = $info['nama_mapel'] ?? 'Mata Pelajaran';
+        $kode_kelas = $info['kode_kelas'] ?? '';
+
+        notifKeDosen($koneksi, $dosen_id, "Penugasan Kelas Baru", "Anda telah ditugaskan oleh Admin untuk mengampu $nama_mapel ($kode_kelas).", "/dosen/kelas.php?kelas_id=$kelas_id");
+    }
     
-    $_SESSION['success'] = "Dosen berhasil di-assign ke kelas!";
+    $_SESSION['success'] = "Dosen berhasil di-assign ke kelas dan notifikasi telah dikirim!";
     header("Location: index.php"); exit;
 }
 

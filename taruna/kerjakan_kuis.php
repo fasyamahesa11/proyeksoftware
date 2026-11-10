@@ -2,9 +2,24 @@
 require_once __DIR__ . '/../koneksi.php';
 cekRole('taruna');
 
-$kuis_id = (int)$_GET['kuis_id'];
-$mapel_id = (int)$_GET['mapel_id'];
-$user_id = $_SESSION['user_id'];
+$kuis_id  = (int)($_GET['kuis_id'] ?? 0);
+$kelas_id = (int)($_GET['kelas_id'] ?? 0);
+$user_id  = $_SESSION['user_id'];
+
+// Ambil info kuis & kelas jika kelas_id belum ada di URL
+$q_kuis = mysqli_query($koneksi, "SELECT k.*, mp.nama_mapel FROM kuis k LEFT JOIN mata_pelajaran mp ON mp.id = k.mapel_id WHERE k.id = $kuis_id LIMIT 1");
+$kuis = mysqli_fetch_assoc($q_kuis);
+
+if (!$kuis) {
+    $_SESSION['error'] = "Kuis tidak ditemukan.";
+    header("Location: dashboard.php");
+    exit;
+}
+
+if ($kelas_id <= 0) {
+    $kelas_id = (int)$kuis['kelas_id'];
+}
+$mapel_id = (int)$kuis['mapel_id'];
 
 // Ambil taruna_id
 $stmt = mysqli_prepare($koneksi, "SELECT id FROM taruna WHERE user_id = ? LIMIT 1");
@@ -16,12 +31,9 @@ $taruna_id = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))['id'];
 $cek = mysqli_query($koneksi, "SELECT skor FROM kuis_jawaban WHERE kuis_id = $kuis_id AND taruna_id = $taruna_id");
 if (mysqli_num_rows($cek) > 0) {
     $_SESSION['error'] = "Anda sudah mengerjakan kuis ini.";
-    header("Location: kelas.php?mapel_id=$mapel_id"); exit;
+    header("Location: kelas.php?kelas_id=$kelas_id"); 
+    exit;
 }
-
-// Ambil info kuis
-$q_kuis = mysqli_query($koneksi, "SELECT judul FROM kuis WHERE id = $kuis_id");
-$kuis = mysqli_fetch_assoc($q_kuis);
 
 // Ambil soal
 $q_soal = mysqli_query($koneksi, "SELECT * FROM kuis_soal WHERE kuis_id = $kuis_id");
@@ -42,6 +54,7 @@ include __DIR__ . '/../includes/header.php';
                 <form action="proses_kuis.php" method="POST">
                     <input type="hidden" name="kuis_id" value="<?= $kuis_id ?>">
                     <input type="hidden" name="mapel_id" value="<?= $mapel_id ?>">
+                    <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
                     
                     <?php $no = 1; while ($s = mysqli_fetch_assoc($q_soal)): ?>
                         <div class="mb-4 p-3 bg-light rounded border">

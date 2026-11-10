@@ -200,7 +200,7 @@ include __DIR__ . '/../includes/header.php';
                                                     $kumpul = mysqli_fetch_assoc($q_kumpul);
                                                     $is_terlambat = (date('Y-m-d H:i:s') > $t['deadline']);
                                                 ?>
-                                                    <div class="assignment-card">
+                                                    <div class="assignment-card" id="tugas-<?= $t['id'] ?>">
                                                         <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
                                                             <div class="fw-bold text-dark fs-6"><i class="bi bi-journal-check text-primary me-1"></i> <?= e($t['judul']) ?></div>
                                                             <span class="deadline-badge <?= $is_terlambat ? 'normal' : 'urgent' ?>"><i class="bi bi-clock"></i> <?= date('d M Y, H:i', strtotime($t['deadline'])) ?></span>
@@ -224,7 +224,7 @@ include __DIR__ . '/../includes/header.php';
                                                                 <?php endif; ?>
                                                             </div>
                                                         <?php else: ?>
-                                                            <form action="proses_kumpul_tugas.php" method="POST" enctype="multipart/form-data" class="d-flex flex-column flex-sm-row gap-2 mt-2">
+                                                            <form action="proses_kumpul_tugas.php?kelas_id=<?= $kelas_id ?>" method="POST" enctype="multipart/form-data" class="d-flex flex-column flex-sm-row gap-2 mt-2">
                                                                 <input type="hidden" name="tugas_id" value="<?= $t['id'] ?>">
                                                                 <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
                                                                 <input type="file" name="file_jawaban" class="form-control form-control-sm" required>
@@ -242,39 +242,68 @@ include __DIR__ . '/../includes/header.php';
                                                 <?php 
                                                 $sekarang = date('Y-m-d H:i:s');
                                                 $is_buka = false;
-                                                if ($p['absensi_buka'] && $p['absensi_tutup']) {
-                                                    if ($sekarang >= $p['absensi_buka'] && $sekarang <= $p['absensi_tutup']) { $is_buka = true; }
+                                                if ($p['status_absensi'] === 'buka' || ($p['absensi_buka'] && $p['absensi_tutup'] && $sekarang >= $p['absensi_buka'] && $sekarang <= $p['absensi_tutup'])) { 
+                                                    $is_buka = true; 
                                                 }
+
+                                                // Cek presensi instruktur/dosen
+                                                $q_dosen_abs = mysqli_query($koneksi, "SELECT status, metode, waktu_masuk FROM absensi_dosen WHERE pertemuan_id = {$p['id']} LIMIT 1");
+                                                $dosen_abs = mysqli_fetch_assoc($q_dosen_abs);
+
+                                                $q_absen = mysqli_query($koneksi, "SELECT status, waktu_absen FROM absensi WHERE pertemuan_id = {$p['id']} AND taruna_id = $taruna_id LIMIT 1");
+                                                $sudah_absen = mysqli_fetch_assoc($q_absen);
                                                 ?>
+
+                                                <?php if ($dosen_abs): ?>
+                                                    <div class="alert alert-light border small py-2 mb-3 d-flex align-items-center justify-content-between">
+                                                        <span><i class="bi bi-person-video3 text-primary me-2"></i>Instruktur Pengampu: <strong>Hadir (<?= e($dosen_abs['metode']) ?>)</strong></span>
+                                                        <span class="badge bg-success-subtle text-success">Kelas Aktif</span>
+                                                    </div>
+                                                <?php endif; ?>
                                                 
-                                                <?php if ($is_buka): ?>
-                                                    <?php 
-                                                    $q_absen = mysqli_query($koneksi, "SELECT status FROM absensi WHERE pertemuan_id = {$p['id']} AND taruna_id = $taruna_id");
-                                                    $sudah_absen = mysqli_fetch_assoc($q_absen);
-                                                    ?>
-                                                    
-                                                    <?php if ($sudah_absen): ?>
-                                                        <div class="alert alert-success"><i class="bi bi-check-circle-fill"></i> Anda sudah absen: <strong><?= $sudah_absen['status'] ?></strong></div>
-                                                    <?php else: ?>
-                                                        <div class="alert alert-info py-2 small"><i class="bi bi-clock-history"></i> Daftar Hadir ditutup pada: <strong><?= date('d M Y, H:i', strtotime($p['absensi_tutup'])) ?></strong></div>
-                                                        <form action="proses_absensi.php" method="POST" class="d-flex align-items-center gap-2">
+                                                <?php if ($sudah_absen): ?>
+                                                    <div class="alert alert-success d-flex align-items-center justify-content-between">
+                                                        <div class="d-flex align-items-center gap-2">
+                                                            <i class="bi bi-check-circle-fill fs-4 text-success"></i>
+                                                            <div>
+                                                                <div class="fw-bold text-dark">Presensi Anda Telah Tercatat</div>
+                                                                <small class="text-muted">Status: <strong><?= e($sudah_absen['status']) ?></strong> • Waktu: <?= date('d M Y, H:i', strtotime($sudah_absen['waktu_absen'])) ?> WIB</small>
+                                                            </div>
+                                                        </div>
+                                                        <span class="badge bg-success px-3 py-2"><?= e($sudah_absen['status']) ?></span>
+                                                    </div>
+                                                <?php elseif ($is_buka): ?>
+                                                    <div class="p-3 bg-light rounded-3 border">
+                                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                                            <span class="badge bg-success"><i class="bi bi-broadcast me-1"></i>Sesi Presensi Sedang Dibuka</span>
+                                                            <small class="text-muted"><i class="bi bi-clock me-1"></i>Batas akhir: <strong><?= $p['absensi_tutup'] ? date('d M Y, H:i', strtotime($p['absensi_tutup'])) : 'Hari ini' ?></strong></small>
+                                                        </div>
+                                                        <p class="small text-muted mb-3">Silakan pilih status kehadiran Anda dan klik tombol submit untuk menyimpan presensi.</p>
+                                                        <form action="proses_absensi.php" method="POST" class="d-flex flex-wrap align-items-center gap-2">
                                                             <input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>">
                                                             <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
-                                                            <select name="status" class="form-select form-select-sm" style="width: auto;" required>
+                                                            <select name="status" class="form-select form-select-sm" style="width: auto; min-width: 140px;" required>
                                                                 <option value="Hadir">Hadir</option>
                                                                 <option value="Izin">Izin</option>
                                                                 <option value="Sakit">Sakit</option>
                                                             </select>
-                                                            <button type="submit" class="btn btn-sm btn-primary">Kirim Daftar Hadir</button>
+                                                            <button type="submit" class="btn btn-sm btn-primary fw-bold px-3">
+                                                                <i class="bi bi-send me-1"></i> Simpan Presensi Saya
+                                                            </button>
                                                         </form>
-                                                    <?php endif; ?>
+                                                    </div>
                                                 <?php else: ?>
-                                                    <div class="alert alert-secondary py-2 small mb-0">
-                                                        <i class="bi bi-lock-fill"></i> 
-                                                        <?php if (!$p['absensi_buka']): ?> Dosen belum mengatur jadwal.
-                                                        <?php elseif ($sekarang < $p['absensi_buka']): ?> Dibuka pada: <strong><?= date('d M Y, H:i', strtotime($p['absensi_buka'])) ?></strong>
-                                                        <?php else: ?> Ditutup pada: <strong><?= date('d M Y, H:i', strtotime($p['absensi_tutup'])) ?></strong>
-                                                        <?php endif; ?>
+                                                    <div class="alert alert-secondary py-3 small mb-0 d-flex align-items-center gap-2">
+                                                        <i class="bi bi-lock-fill fs-5 text-muted"></i> 
+                                                        <div>
+                                                            <span class="fw-bold d-block text-dark">Sesi Presensi Belum Dibuka / Telah Ditutup</span>
+                                                            <span class="text-muted">
+                                                                <?php if (!$p['absensi_buka']): ?> Instruktur belum membuka sesi presensi untuk pertemuan ini.
+                                                                <?php elseif ($sekarang < $p['absensi_buka']): ?> Jadwal dibuka: <strong><?= date('d M Y, H:i', strtotime($p['absensi_buka'])) ?></strong>
+                                                                <?php else: ?> Telah ditutup pada: <strong><?= date('d M Y, H:i', strtotime($p['absensi_tutup'])) ?></strong>
+                                                                <?php endif; ?>
+                                                            </span>
+                                                        </div>
                                                     </div>
                                                 <?php endif; ?>
                                             </div>

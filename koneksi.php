@@ -160,20 +160,24 @@ function generateNIP($koneksi, $angkatan) {
  * Mengirim notifikasi ke SEMUA Taruna di kelas tertentu
  */
 function notifKeTarunaDiKelas($koneksi, $kelas_id, $judul, $pesan, $link = null) {
-    // Ambil semua user_id taruna yang terdaftar di kelas ini (via mapel & jurusan)
+    $kelas_id = (int)$kelas_id;
+    if ($kelas_id <= 0) return;
+
     $q_kelas = mysqli_query($koneksi, "SELECT mp.jurusan FROM kelas k JOIN mata_pelajaran mp ON mp.id = k.mapel_id WHERE k.id = $kelas_id");
     $kelas = mysqli_fetch_assoc($q_kelas);
     $jurusan_mapel = $kelas['jurusan'] ?? 'Semua';
     
-    $filter = ($jurusan_mapel == 'Semua') ? "" : "AND t.jurusan = '$jurusan_mapel'";
+    $filter = ($jurusan_mapel == 'Semua') ? "" : "AND t.jurusan = '" . mysqli_real_escape_string($koneksi, $jurusan_mapel) . "'";
     
     $q_taruna = mysqli_query($koneksi, 
         "SELECT u.id FROM users u 
          JOIN taruna t ON t.user_id = u.id 
          WHERE u.role = 'taruna' AND u.status = 'aktif' $filter");
          
-    while($t = mysqli_fetch_assoc($q_taruna)) {
-        kirimNotifikasi($koneksi, $t['id'], $judul, $pesan, $link);
+    if ($q_taruna) {
+        while($t = mysqli_fetch_assoc($q_taruna)) {
+            kirimNotifikasi($koneksi, $t['id'], $judul, $pesan, $link);
+        }
     }
 }
 
@@ -181,10 +185,51 @@ function notifKeTarunaDiKelas($koneksi, $kelas_id, $judul, $pesan, $link = null)
  * Mengirim notifikasi ke Dosen pengampu sebuah kelas
  */
 function notifKeDosenKelas($koneksi, $kelas_id, $judul, $pesan, $link = null) {
+    $kelas_id = (int)$kelas_id;
+    if ($kelas_id <= 0) return;
+
     $q = mysqli_query($koneksi, "SELECT d.user_id FROM kelas k JOIN dosen d ON d.id = k.dosen_id WHERE k.id = $kelas_id");
     $dosen = mysqli_fetch_assoc($q);
-    if ($dosen) {
+    if ($dosen && !empty($dosen['user_id'])) {
         kirimNotifikasi($koneksi, $dosen['user_id'], $judul, $pesan, $link);
+    }
+}
+
+/**
+ * Mengirim notifikasi ke SEMUA Admin aktif
+ */
+function notifKeSemuaAdmin($koneksi, $judul, $pesan, $link = null) {
+    $q = mysqli_query($koneksi, "SELECT id FROM users WHERE role = 'admin' AND status = 'aktif'");
+    if ($q) {
+        while ($admin = mysqli_fetch_assoc($q)) {
+            kirimNotifikasi($koneksi, $admin['id'], $judul, $pesan, $link);
+        }
+    }
+}
+
+/**
+ * Mengirim notifikasi ke satu Taruna spesifik berdasarkan ID Taruna (taruna.id)
+ */
+function notifKeTaruna($koneksi, $taruna_id, $judul, $pesan, $link = null) {
+    $taruna_id = (int)$taruna_id;
+    if ($taruna_id <= 0) return;
+
+    $q = mysqli_query($koneksi, "SELECT user_id FROM taruna WHERE id = $taruna_id LIMIT 1");
+    if ($row = mysqli_fetch_assoc($q)) {
+        kirimNotifikasi($koneksi, $row['user_id'], $judul, $pesan, $link);
+    }
+}
+
+/**
+ * Mengirim notifikasi ke satu Dosen spesifik berdasarkan ID Dosen (dosen.id)
+ */
+function notifKeDosen($koneksi, $dosen_id, $judul, $pesan, $link = null) {
+    $dosen_id = (int)$dosen_id;
+    if ($dosen_id <= 0) return;
+
+    $q = mysqli_query($koneksi, "SELECT user_id FROM dosen WHERE id = $dosen_id LIMIT 1");
+    if ($row = mysqli_fetch_assoc($q)) {
+        kirimNotifikasi($koneksi, $row['user_id'], $judul, $pesan, $link);
     }
 }
 ?>
