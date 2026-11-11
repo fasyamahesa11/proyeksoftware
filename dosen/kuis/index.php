@@ -4,23 +4,25 @@ cekRole('dosen');
 
 $user_id = $_SESSION['user_id'];
 
-// Ambil ID Dosen dari user_id
-$stmt_dosen = mysqli_prepare($koneksi, "SELECT id FROM dosen WHERE user_id = ? LIMIT 1");
-mysqli_stmt_bind_param($stmt_dosen, "i", $user_id);
-mysqli_stmt_execute($stmt_dosen);
-$data_dosen = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_dosen));
-$dosen_id = $data_dosen['id'] ?? 0;
-
-// Ambil kuis dari kelas yang diajar dosen ini (Menggunakan LEFT JOIN untuk jaga-jaga)
+// Ambil kuis dari mapel yang diampu oleh dosen ini (via tabel pengampu)
 $sql = "SELECT DISTINCT q.*, k.mapel_id, mp.nama_mapel, p.nama_pertemuan
         FROM kuis q
         JOIN kelas k ON k.id = q.kelas_id
         JOIN mata_pelajaran mp ON mp.id = k.mapel_id
         LEFT JOIN pertemuan p ON p.id = q.pertemuan_id
-        WHERE k.dosen_id = ?
+        JOIN pengampu pg ON pg.mapel_id = k.mapel_id
+        WHERE pg.dosen_id = ?
         ORDER BY q.created_at DESC";
 
 $stmt = mysqli_prepare($koneksi, $sql);
+
+if (!$stmt) {
+    die("<div class='alert alert-danger m-4'><b>Error SQL:</b> " . mysqli_error($koneksi) . "</div>");
+}
+
+mysqli_stmt_bind_param($stmt, "i", $dosen_id);
+mysqli_stmt_execute($stmt);
+$result = mysqli_stmt_get_result($stmt);
 
 // Cek apakah ada error di query SQL
 if (!$stmt) {
@@ -65,12 +67,11 @@ include __DIR__ . '/../../includes/header.php';
                                 <div class="d-flex gap-2 mt-auto pt-2">
                                     <a href="<?= baseUrl() ?>/dosen/detail_kuis.php?id=<?= $q['id'] ?>" class="btn-modern outline flex-grow-1 justify-content-center">
                                         <i class="bi bi-list-check"></i> Detail
-                                    </a>
-                                    <a href="<?= baseUrl() ?>/dosen/kelas.php?mapel_id=<?= $q['mapel_id'] ?>" class="btn-modern primary flex-grow-1 justify-content-center">
+                                    <a href="<?= baseUrl() ?>/dosen/kelas.php?kelas_id=<?= $q['kelas_id'] ?>&mapel_id=<?= $q['mapel_id'] ?>#pertemuan-<?= $q['pertemuan_id'] ?>" class="btn-modern primary flex-grow-1 justify-content-center">
                                         <i class="bi bi-box-arrow-in-right"></i> Ke Kelas
                                     </a>
                                 </div>
-                            </div>
+                            </div> 
                         </div>
                     <?php endwhile; ?>
                 <?php else: ?>
