@@ -326,8 +326,30 @@ include __DIR__ . '/../includes/header.php';
                                             <!-- TAB KUIS -->
                                             <?php if ($p['ada_kuis']): ?>
                                             <div class="tab-pane fade" id="kuis-<?= $p['id'] ?>">
-                                                <div class="d-flex justify-content-between mb-3"><h6 class="fw-bold text-primary">Daftar Kuis</h6><a href="buat_kuis.php?pertemuan_id=<?= $p['id'] ?>&mapel_id=<?= $mapel['mapel_id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-primary">Buat Kuis Baru</a></div>
-                                                <?php $q_kuis = mysqli_query($koneksi, "SELECT * FROM kuis WHERE pertemuan_id = {$p['id']} AND kelas_id = {$kelas_id}"); if (mysqli_num_rows($q_kuis) > 0): while($k = mysqli_fetch_assoc($q_kuis)): ?><div class="content-card mb-2"><div class="d-flex align-items-center gap-3"><div class="content-icon materi"><i class="bi bi-patch-question"></i></div><div><div class="fw-bold text-dark"><?= e($k['judul']) ?></div></div></div><a href="detail_kuis.php?kuis_id=<?= $k['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-success">Kelola</a></div><?php endwhile; else: echo "<div class='alert alert-light border small py-2'>Belum ada kuis.</div>"; endif; ?>
+                                                <div class="d-flex justify-content-between mb-3">
+                                                    <h6 class="fw-bold text-primary">Daftar Kuis</h6>
+                                                    <a href="buat_kuis.php?pertemuan_id=<?= $p['id'] ?>&mapel_id=<?= $mapel['mapel_id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-primary">Buat Kuis Baru</a>
+                                                </div>
+                                                
+                                                <?php 
+                                                // Query Kuis: filter berdasarkan pertemuan_id DAN kelas_id
+                                                $q_kuis = mysqli_query($koneksi, "SELECT * FROM kuis WHERE pertemuan_id = {$p['id']} AND kelas_id = {$kelas_id} ORDER BY id ASC"); 
+                                                if (mysqli_num_rows($q_kuis) > 0): 
+                                                    while($k = mysqli_fetch_assoc($q_kuis)): 
+                                                ?>
+                                                <div class="content-card mb-2">
+                                                    <div class="d-flex align-items-center gap-3">
+                                                        <div class="content-icon materi"><i class="bi bi-patch-question"></i></div>
+                                                        <div><div class="fw-bold text-dark"><?= e($k['judul'] ?? 'Kuis') ?></div></div>
+                                                    </div>
+                                                    <a href="detail_kuis.php?kuis_id=<?= $k['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-success">Kelola</a>
+                                                </div>
+                                                <?php 
+                                                    endwhile; 
+                                                else: 
+                                                    echo "<div class='alert alert-light border small py-2'>Belum ada kuis.</div>"; 
+                                                endif; 
+                                                ?>
                                             </div>
                                             <?php endif; ?>
 

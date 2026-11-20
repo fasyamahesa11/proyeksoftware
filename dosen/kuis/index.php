@@ -2,36 +2,28 @@
 require_once __DIR__ . '/../../koneksi.php';
 cekRole('dosen');
 
-$user_id = $_SESSION['user_id'];
+$user_id = (int)$_SESSION['user_id'];
 
-// Ambil kuis dari mapel yang diampu oleh dosen ini (via tabel pengampu)
-$sql = "SELECT DISTINCT q.*, k.mapel_id, mp.nama_mapel, p.nama_pertemuan
+// 1. Ambil ID Dosen yang login
+$q_dosen = mysqli_query($koneksi, "SELECT id FROM dosen WHERE user_id = $user_id LIMIT 1");
+$d_dosen = mysqli_fetch_assoc($q_dosen);
+$dosen_id = $d_dosen['id'] ?? 0;
+
+// 2. QUERY SUPER AMAN: Kuis pasti muncul walaupun tabel pengampu kosong
+$sql = "SELECT DISTINCT q.*, mp.nama_mapel, p.nama_pertemuan, k.mapel_id, k.id AS kelas_id_asli
         FROM kuis q
-        JOIN kelas k ON k.id = q.kelas_id
-        JOIN mata_pelajaran mp ON mp.id = k.mapel_id
         LEFT JOIN pertemuan p ON p.id = q.pertemuan_id
-        JOIN pengampu pg ON pg.mapel_id = k.mapel_id
-        WHERE pg.dosen_id = ?
-        ORDER BY q.created_at DESC";
+        LEFT JOIN kelas k ON k.id = p.kelas_id
+        LEFT JOIN mata_pelajaran mp ON mp.id = k.mapel_id
+        LEFT JOIN pengampu pg ON pg.mapel_id = mp.id
+        WHERE mp.dosen_id = $dosen_id OR pg.dosen_id = $dosen_id
+        ORDER BY q.id DESC";
 
-$stmt = mysqli_prepare($koneksi, $sql);
+$result = mysqli_query($koneksi, $sql);
 
-if (!$stmt) {
+if (!$result) {
     die("<div class='alert alert-danger m-4'><b>Error SQL:</b> " . mysqli_error($koneksi) . "</div>");
 }
-
-mysqli_stmt_bind_param($stmt, "i", $dosen_id);
-mysqli_stmt_execute($stmt);
-$result = mysqli_stmt_get_result($stmt);
-
-// Cek apakah ada error di query SQL
-if (!$stmt) {
-    die("<div class='alert alert-danger m-4'><b>Error SQL:</b> " . mysqli_error($koneksi) . "</div>");
-}
-
-mysqli_stmt_bind_param($stmt, "i", $dosen_id);
-mysqli_stmt_execute($stmt);
-$result = mysqli_stmt_get_result($stmt);
 
 $page_title = 'Kuis Saya'; $menu_active = 'kuis';
 $branding = require __DIR__ . '/../../config/branding.php';
@@ -56,18 +48,17 @@ include __DIR__ . '/../../includes/header.php';
                         <div class="col-md-6 col-lg-4">
                             <div class="card-modern h-100 d-flex flex-column border-start border-4 border-primary" style="border-left-width: 5px !important;">
                                 <div class="d-flex justify-content-between align-items-start mb-2">
-                                    <span class="badge bg-primary"><?= e($q['nama_mapel']) ?></span>
-                                    <small class="text-muted" style="font-size:0.75rem;"><i class="bi bi-clock"></i> <?= date('d M Y', strtotime($q['created_at'])) ?></small>
+                                    <span class="badge bg-primary"><?= e($q['nama_mapel'] ?? 'Mata Pelajaran') ?></span>
                                 </div>
                                 
-                                <!-- Catatan: Ubah $q['judul'] menjadi nama kolom yang benar jika di tabel kuis namanya bukan 'judul' -->
-                                <h5 class="fw-bold mb-1" style="font-size:1.1rem;"><?= e($q['judul'] ?? 'Kuis') ?></h5>
-                                <small class="text-muted mb-3 d-block"><i class="bi bi-calendar-event"></i> <?= e($q['nama_pertemuan']) ?></small>
+                                <h5 class="fw-bold mb-1" style="font-size:1.1rem;"><?= e($q['judul'] ?? 'Kuis Baru') ?></h5>
+                                <small class="text-muted mb-3 d-block"><i class="bi bi-calendar-event"></i> <?= e($q['nama_pertemuan'] ?? 'Pertemuan tidak diketahui') ?></small>
                                 
                                 <div class="d-flex gap-2 mt-auto pt-2">
-                                    <a href="<?= baseUrl() ?>/dosen/detail_kuis.php?id=<?= $q['id'] ?>" class="btn-modern outline flex-grow-1 justify-content-center">
+                                    <a href="<?= baseUrl() ?>/dosen/detail_kuis.php?id=<?= $q['id'] ?>" class="btn-modern outline flex-grow-1 justify-content-center text-center text-decoration-none">
                                         <i class="bi bi-list-check"></i> Detail
-                                    <a href="<?= baseUrl() ?>/dosen/kelas.php?kelas_id=<?= $q['kelas_id'] ?>&mapel_id=<?= $q['mapel_id'] ?>#pertemuan-<?= $q['pertemuan_id'] ?>" class="btn-modern primary flex-grow-1 justify-content-center">
+                                    </a>
+                                    <a href="<?= baseUrl() ?>/dosen/kelas.php?kelas_id=<?= $q['kelas_id_asli'] ?>&mapel_id=<?= $q['mapel_id'] ?>#pertemuan-<?= $q['pertemuan_id'] ?>" class="btn-modern primary flex-grow-1 justify-content-center text-center text-decoration-none">
                                         <i class="bi bi-box-arrow-in-right"></i> Ke Kelas
                                     </a>
                                 </div>

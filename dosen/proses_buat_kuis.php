@@ -2,7 +2,6 @@
 require_once __DIR__ . '/../koneksi.php';
 cekRole('dosen');
 
-// CARA AMAN MENANGKAP DATA (Bisa dari URL/GET maupun dari Form/POST)
 $mapel_id     = isset($_POST['mapel_id']) ? (int)$_POST['mapel_id'] : (isset($_GET['mapel_id']) ? (int)$_GET['mapel_id'] : 0);
 $kelas_id     = isset($_POST['kelas_id']) ? (int)$_POST['kelas_id'] : (isset($_GET['kelas_id']) ? (int)$_GET['kelas_id'] : 0);
 $pertemuan_id = isset($_POST['pertemuan_id']) ? (int)$_POST['pertemuan_id'] : (isset($_GET['pertemuan_id']) ? (int)$_GET['pertemuan_id'] : 0);
@@ -10,28 +9,22 @@ $pertemuan_id = isset($_POST['pertemuan_id']) ? (int)$_POST['pertemuan_id'] : (i
 $page_title = 'Buat Kuis'; $menu_active = 'kuis';
 $branding = require __DIR__ . '/../config/branding.php';
 
-// ==========================================
-// PROSES SIMPAN DATA (HANYA JALAN JIKA TOMBOL SIMPAN DIKLIK)
-// ==========================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    
-    // Validasi memastikan ID tidak 0
     if ($mapel_id === 0 || $kelas_id === 0 || $pertemuan_id === 0) {
-        // Tampilkan pesan error jika ada parameter yang hilang atau 0
-        die("Error: Parameter Mapel, Kelas, atau Pertemuan ada yang bernilai 0 atau tidak valid. Silakan kembali dan pastikan Anda masuk dari halaman kelas yang benar.");
+        die("Error: Parameter Mapel, Kelas, atau Pertemuan ada yang tidak valid.");
     }
 
     $judul     = trim($_POST['judul']);
     $deskripsi = trim($_POST['deskripsi']);
 
-    // Simpan data kuis
     $stmt = mysqli_prepare($koneksi, "INSERT INTO kuis (mapel_id, kelas_id, pertemuan_id, judul, deskripsi) VALUES (?, ?, ?, ?, ?)");
     mysqli_stmt_bind_param($stmt, "iiiss", $mapel_id, $kelas_id, $pertemuan_id, $judul, $deskripsi);
     mysqli_stmt_execute($stmt);
     $kuis_id = mysqli_insert_id($koneksi);
+    mysqli_stmt_close($stmt);
 
-    // Simpan soal
     if (isset($_POST['pertanyaan']) && is_array($_POST['pertanyaan'])) {
+        $stmt_s = mysqli_prepare($koneksi, "INSERT INTO kuis_soal (kuis_id, pertanyaan, pilihan_a, pilihan_b, pilihan_c, pilihan_d, jawaban_benar) VALUES (?, ?, ?, ?, ?, ?, ?)");
         for ($i = 0; $i < count($_POST['pertanyaan']); $i++) {
             $p = trim($_POST['pertanyaan'][$i]);
             $a = trim($_POST['pilihan_a'][$i]);
@@ -41,29 +34,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $kunci = $_POST['jawaban_benar'][$i];
 
             if (!empty($p)) {
-                $stmt_s = mysqli_prepare($koneksi, "INSERT INTO kuis_soal (kuis_id, pertanyaan, pilihan_a, pilihan_b, pilihan_c, pilihan_d, jawaban_benar) VALUES (?, ?, ?, ?, ?, ?, ?)");
                 mysqli_stmt_bind_param($stmt_s, "issssss", $kuis_id, $p, $a, $b, $c, $d, $kunci);
                 mysqli_stmt_execute($stmt_s);
-                mysqli_stmt_close($stmt_s);
             }
         }
+        mysqli_stmt_close($stmt_s);
     }
 
-    // Update status pertemuan
     mysqli_query($koneksi, "UPDATE pertemuan SET ada_kuis = 1 WHERE id = $pertemuan_id");
 
-    // Kirim notifikasi
-    notifKeTarunaDiKelas($koneksi, $kelas_id, "Kuis Baru", "Dosen membuka kuis: $judul. Silakan kerjakan!", "/taruna/kelas.php?kelas_id=$kelas_id");
+    // FILTER DISTRIBUSI TARUNA BERDASARKAN JURUSAN MAPEL
+    $q_m = mysqli_query($koneksi, "SELECT jurusan FROM mata_pelajaran WHERE id = $mapel_id LIMIT 1");
+    $jurusan_mapel = mysqli_fetch_assoc($q_m)['jurusan'] ?? 'Semua';
 
-    $_SESSION['success'] = "Kuis berhasil dibuat dan notifikasi telah dikirim ke Taruna!";
+    $pesan_notif = "Dosen membuka kuis: $judul. Silakan kerjakan!";
+    $link_notif = "/taruna/kelas.php?kelas_id=$kelas_id";
+    $judul_notif = "Kuis Baru";
+
+    $sql_taruna = ($jurusan_mapel === 'Semua') 
+        ? "SELECT user_id FROM taruna" 
+        : "SELECT user_id FROM taruna WHERE jurusan = '$jurusan_mapel'";
+    
+    $q_taruna = mysqli_query($koneksi, $sql_taruna);
+    $stmt_notif = mysqli_prepare($koneksi, "INSERT INTO notifikasi (user_id, judul, pesan, link, is_read) VALUES (?, ?, ?, ?, 0)");
+    
+    while($t = mysqli_fetch_assoc($q_taruna)) {
+        mysqli_stmt_bind_param($stmt_notif, "isss", $t['user_id'], $judul_notif, $pesan_notif, $link_notif);
+        mysqli_stmt_execute($stmt_notif);
+    }
+    mysqli_stmt_close($stmt_notif);
+
+    $_SESSION['success'] = "Kuis berhasil dibuat dan didistribusikan ke Taruna jurusan $jurusan_mapel!";
     header("Location: kelas.php?kelas_id=$kelas_id");
     exit;
 }
 
-// ==========================================
-// TAMPILAN FORM (JIKA HANYA MEMBUKA HALAMAN)
-// ==========================================
 include __DIR__ . '/../includes/header.php';
+// ... (BIARKAN KODE HTML KE BAWAH TETAP SAMA) ...
 ?>
 
 <style>

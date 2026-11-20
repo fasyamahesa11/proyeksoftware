@@ -2,16 +2,16 @@
 require_once __DIR__ . '/../koneksi.php';
 cekRole('dosen');
 
-$pertemuan_id = (int)$_GET['pertemuan_id'];
-$mapel_id = (int)$_GET['mapel_id'];
-$kelas_id = (int)$_POST['kelas_id'];
+$pertemuan_id = isset($_GET['pertemuan_id']) ? (int)$_GET['pertemuan_id'] : (isset($_POST['pertemuan_id']) ? (int)$_POST['pertemuan_id'] : 0);
+$mapel_id     = isset($_GET['mapel_id'])     ? (int)$_GET['mapel_id']     : (isset($_POST['mapel_id'])     ? (int)$_POST['mapel_id']     : 0);
+$kelas_id     = isset($_GET['kelas_id'])     ? (int)$_GET['kelas_id']     : (isset($_POST['kelas_id'])     ? (int)$_POST['kelas_id']     : 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $judul = trim($_POST['judul']);
     $deskripsi = trim($_POST['deskripsi']);
     
-    $stmt = mysqli_prepare($koneksi, "INSERT INTO kuis (mapel_id, pertemuan_id, judul, deskripsi) VALUES (?, ?, ?, ?)");
-    mysqli_stmt_bind_param($stmt, "iiss", $mapel_id, $pertemuan_id, $judul, $deskripsi);
+    $stmt = mysqli_prepare($koneksi, "INSERT INTO kuis (mapel_id, kelas_id, pertemuan_id, judul, deskripsi) VALUES (?, ?, ?, ?, ?)");
+    mysqli_stmt_bind_param($stmt, "iiiss", $mapel_id, $kelas_id, $pertemuan_id, $judul, $deskripsi);
     mysqli_stmt_execute($stmt);
     $kuis_id = mysqli_insert_id($koneksi);
 
@@ -33,7 +33,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     $_SESSION['success'] = "Kuis berhasil dibuat!";
-    header("Location: kelas.php?mapel_id=$mapel_id");
+    // Update flag ada_kuis pada pertemuan agar tab Kuis muncul di halaman Dosen
+    mysqli_query($koneksi, "UPDATE pertemuan SET ada_kuis = 1 WHERE id = $pertemuan_id");
+    header("Location: kelas.php?kelas_id=$kelas_id");
     exit;
 }
 
@@ -51,7 +53,7 @@ include __DIR__ . '/../includes/header.php';
                 <form method="POST">
                     <input type="hidden" name="mapel_id" value="<?= $mapel_id ?>">
                     <input type="hidden" name="pertemuan_id" value="<?= $pertemuan_id ?>">
-                    <input type="hidden" name="kelas_id" value="<?= $_GET['kelas_id'] ?>">).
+                    <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
                     
                     <div class="mb-3">
                         <label class="form-label fw-bold">Judul Kuis</label>

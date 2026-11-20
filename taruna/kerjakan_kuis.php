@@ -82,7 +82,7 @@ include __DIR__ . '/../includes/header.php';
                     <button type="submit" class="btn-modern primary" onclick="return confirm('Kirim jawaban? Anda tidak bisa mengulang kuis ini.')">
                         <i class="bi bi-send-fill"></i> Kirim Jawaban
                     </button>
-                    <a href="kelas.php?mapel_id=<?= $mapel_id ?>" class="btn-modern ghost">Batal</a>
+                    <a href="kelas.php?kelas_id=<?= $kelas_id ?>" class="btn-modern ghost">Batal</a>
                 </form>
             </div>
         </main>

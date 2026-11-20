@@ -12,7 +12,13 @@ $stmt = mysqli_prepare($koneksi, "SELECT id FROM taruna WHERE user_id = ? LIMIT 
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $taruna = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-$taruna_id = $taruna['id'] ?? 0;
+$taruna_id = (int)($taruna['id'] ?? 0);
+
+if ($taruna_id <= 0) {
+    $_SESSION['error'] = "Profil taruna tidak ditemukan. Hubungi administrator.";
+    header("Location: dashboard.php");
+    exit;
+}
 
 // 2. Ambil info kelas & Dosen
 $stmt = mysqli_prepare($koneksi, 
@@ -30,6 +36,17 @@ $mapel = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
 if (!$mapel) {
     $_SESSION['error'] = "Kelas tidak ditemukan.";
+    header("Location: dashboard.php");
+    exit;
+}
+
+// VALIDASI JURUSAN: Taruna hanya boleh akses kelas sesuai jurusannya
+$stmt_jur = mysqli_prepare($koneksi, "SELECT t.jurusan, mp.jurusan AS jurusan_mapel FROM taruna t JOIN kelas k ON 1=1 JOIN mata_pelajaran mp ON mp.id = k.mapel_id WHERE t.user_id = ? AND k.id = ? LIMIT 1");
+mysqli_stmt_bind_param($stmt_jur, "ii", $user_id, $kelas_id);
+mysqli_stmt_execute($stmt_jur);
+$cek_akses = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_jur));
+if ($cek_akses && $cek_akses['jurusan_mapel'] !== 'Semua' && $cek_akses['jurusan_mapel'] !== $cek_akses['jurusan']) {
+    $_SESSION['error'] = "Akses ditolak. Kelas ini tidak tersedia untuk jurusan Anda.";
     header("Location: dashboard.php");
     exit;
 }

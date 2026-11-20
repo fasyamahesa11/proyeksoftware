@@ -4,24 +4,30 @@ cekRole('taruna');
 
 $user_id = $_SESSION['user_id'];
 
-// 1. Ambil data Jurusan Taruna terlebih dahulu
-$stmt_taruna = mysqli_prepare($koneksi, "SELECT jurusan FROM taruna WHERE user_id = ? LIMIT 1");
+// 1. Ambil data Taruna (ID dan Jurusan)
+$stmt_taruna = mysqli_prepare($koneksi, "SELECT id, jurusan FROM taruna WHERE user_id = ? LIMIT 1");
 mysqli_stmt_bind_param($stmt_taruna, "i", $user_id);
 mysqli_stmt_execute($stmt_taruna);
 $data_taruna = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_taruna));
-$jurusan_taruna = $data_taruna['jurusan'] ?? 'Semua';
+$taruna_id      = (int)($data_taruna['id'] ?? 0);
+$jurusan_taruna = $data_taruna['jurusan'] ?? 'AVSEC';
 
-// 2. Query Kuis dengan Filter Jurusan
-$sql = "SELECT k.*, mp.nama_mapel, p.nama_pertemuan 
+// 2. Query Kuis dengan Filter Jurusan + JOIN skor taruna
+$sql = "SELECT k.*, mp.nama_mapel, p.nama_pertemuan,
+               kj.skor, kj.waktu_selesai
         FROM kuis k
         JOIN mata_pelajaran mp ON mp.id = k.mapel_id
         JOIN pertemuan p ON p.id = k.pertemuan_id
-        WHERE (mp.jurusan = 'Semua' OR mp.jurusan = ?)
+        JOIN kelas kl ON kl.id = k.kelas_id
+        JOIN tahun_ajaran ta ON ta.id = kl.tahun_ajaran_id
+        LEFT JOIN kuis_jawaban kj ON kj.kuis_id = k.id AND kj.taruna_id = ?
+        WHERE ta.status = 'aktif'
+          AND (mp.jurusan = 'Semua' OR mp.jurusan = ?)
         ORDER BY k.created_at DESC";
 
 // 3. Eksekusi dengan Prepared Statement
 $stmt = mysqli_prepare($koneksi, $sql);
-mysqli_stmt_bind_param($stmt, "s", $jurusan_taruna);
+mysqli_stmt_bind_param($stmt, "is", $taruna_id, $jurusan_taruna);
 mysqli_stmt_execute($stmt);
 $result = mysqli_stmt_get_result($stmt);
 
@@ -200,7 +206,7 @@ include __DIR__ . '/../../includes/header.php';
             <div class="row g-4 animate-in animate-delay-1">
                 <?php if (mysqli_num_rows($result) > 0): ?>
                     <?php while($k = mysqli_fetch_assoc($result)): 
-                        // FIX: Tambahkan isset() agar lebih aman
+                        // Cek dengan !== null agar skor 0 tetap dianggap "selesai"
                         $sudah_selesai = (isset($k['skor']) && $k['skor'] !== null);
                     ?>
                         <div class="col-md-6 col-lg-4">
@@ -235,7 +241,7 @@ include __DIR__ . '/../../includes/header.php';
                                             <div class="score-value"><?= $k['skor'] ?><span>/100</span></div>
                                         </div>
                                     <?php else: ?>
-                                        <a href="<?= baseUrl() ?>/taruna/kerjakan_kuis.php?kuis_id=<?= $k['id'] ?>&mapel_id=<?= $k['mapel_id'] ?>" class="btn-kerjakan">
+                                        <a href="<?= baseUrl() ?>/taruna/kerjakan_kuis.php?kuis_id=<?= $k['id'] ?>&kelas_id=<?= $k['kelas_id'] ?>" class="btn-kerjakan">
                                             <i class="bi bi-pencil-square"></i> Kerjakan Sekarang
                                         </a>
                                     <?php endif; ?>

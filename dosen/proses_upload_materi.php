@@ -37,21 +37,16 @@ for ($i = 0; $i < count($file_names); $i++) {
 
     $new_filename = uniqid('materi_') . '.' . $ext;
     if (move_uploaded_file($file_tmp, $upload_dir . $new_filename)) {
-        // Simpan ke database dengan judul file (jika lebih dari 1 file, tambahkan nomor)
         $judul_file = (count($file_names) > 1) ? $judul_utama . " - File " . ($i+1) : $judul_utama;
 
-        // --- TRIK PINTAR: Otomatis daftarkan dosen ke tabel pengampu ---
-        // Cek dulu ID Dosennya
+        // Pencatatan Relasi Pengampu
         $q_dosen = mysqli_query($koneksi, "SELECT id FROM dosen WHERE user_id = " . (int)$_SESSION['user_id']);
         $dosen_id = mysqli_fetch_assoc($q_dosen)['id'] ?? 0;
 
-        // Cek apakah dosen sudah terdaftar mengampu mapel ini
         $cek_pengampu = mysqli_query($koneksi, "SELECT id FROM pengampu WHERE dosen_id = $dosen_id AND mapel_id = $mapel_id");
         if (mysqli_num_rows($cek_pengampu) == 0 && $dosen_id > 0) {
-            // Jika belum, daftarkan otomatis
             mysqli_query($koneksi, "INSERT INTO pengampu (dosen_id, mapel_id) VALUES ($dosen_id, $mapel_id)");
         }
-        // ---------------------------------------------------------------
                 
         $stmt = mysqli_prepare($koneksi, "INSERT INTO materi (mapel_id, kelas_id, pertemuan_id, judul, deskripsi, file_path) VALUES (?, ?, ?, ?, ?, ?)");
         mysqli_stmt_bind_param($stmt, "iiisss", $mapel_id, $kelas_id, $pertemuan_id, $judul_file, $deskripsi, $new_filename);
@@ -67,15 +62,30 @@ for ($i = 0; $i < count($file_names); $i++) {
 }
 
 if ($berhasil > 0) {
-    // Ambil info nama mapel
-    $q_m = mysqli_query($koneksi, "SELECT nama_mapel FROM mata_pelajaran WHERE id = $mapel_id LIMIT 1");
+    // FILTER DISTRIBUSI TARUNA BERDASARKAN JURUSAN MAPEL
+    $q_m = mysqli_query($koneksi, "SELECT nama_mapel, jurusan FROM mata_pelajaran WHERE id = $mapel_id LIMIT 1");
     $m = mysqli_fetch_assoc($q_m);
     $nama_mapel = $m['nama_mapel'] ?? 'Mata Pelajaran';
+    $jurusan_mapel = $m['jurusan'] ?? 'Semua';
 
     $pesan_notif = "Dosen mengunggah materi: $judul_utama pada $nama_mapel.";
-    notifKeTarunaDiKelas($koneksi, $kelas_id, "Materi Baru", $pesan_notif, "/taruna/kelas.php?kelas_id=$kelas_id");
+    $link_notif = "/taruna/kelas.php?kelas_id=$kelas_id";
+    $judul_notif = "Materi Baru";
 
-    $_SESSION['success'] = "$berhasil file materi berhasil diupload dan notifikasi dikirim ke Taruna." . ($gagal > 0 ? " ($gagal file gagal)" : "");
+    $sql_taruna = ($jurusan_mapel === 'Semua') 
+        ? "SELECT user_id FROM taruna" 
+        : "SELECT user_id FROM taruna WHERE jurusan = '$jurusan_mapel'";
+    
+    $q_taruna = mysqli_query($koneksi, $sql_taruna);
+    $stmt_notif = mysqli_prepare($koneksi, "INSERT INTO notifikasi (user_id, judul, pesan, link, is_read) VALUES (?, ?, ?, ?, 0)");
+    
+    while($t = mysqli_fetch_assoc($q_taruna)) {
+        mysqli_stmt_bind_param($stmt_notif, "isss", $t['user_id'], $judul_notif, $pesan_notif, $link_notif);
+        mysqli_stmt_execute($stmt_notif);
+    }
+    mysqli_stmt_close($stmt_notif);
+
+    $_SESSION['success'] = "$berhasil file materi berhasil diupload dan didistribusikan ke Taruna jurusan $jurusan_mapel." . ($gagal > 0 ? " ($gagal file gagal)" : "");
 } else {
     $_SESSION['error'] = "Semua file gagal diupload. Periksa format file.";
 }

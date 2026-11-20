@@ -9,7 +9,8 @@ $stmt = mysqli_prepare($koneksi, "SELECT id, jurusan FROM taruna WHERE user_id =
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $taruna = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-$jurusan_taruna = $taruna['jurusan'] ?? 'Semua';
+$taruna_id      = (int)($taruna['id'] ?? 0);
+$jurusan_taruna = $taruna['jurusan'] ?? 'AVSEC';
 
 // 2. Ambil materi yang hanya ada di kelas-kelas aktif untuk jurusan Taruna
 $sql = "SELECT m.*, mp.nama_mapel, p.nama_pertemuan

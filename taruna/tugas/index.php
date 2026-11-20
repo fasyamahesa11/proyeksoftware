@@ -3,19 +3,28 @@ require_once __DIR__ . '/../../koneksi.php';
 cekRole('taruna');
 
 $user_id = $_SESSION['user_id'];
-$stmt = mysqli_prepare($koneksi, "SELECT id FROM taruna WHERE user_id = ? LIMIT 1");
+$stmt = mysqli_prepare($koneksi, "SELECT id, jurusan FROM taruna WHERE user_id = ? LIMIT 1");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
-$taruna_id = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))['id'];
+$taruna_row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+$taruna_id = $taruna_row['id'] ?? 0;
+$jurusan_taruna = $taruna_row['jurusan'] ?? 'AVSEC';
 
-// Ambil semua tugas dan cek status pengumpulannya
+// Ambil semua tugas yang cocok jurusannya (Semua atau sesuai jurusan Taruna)
 $sql = "SELECT t.*, mp.nama_mapel, p.nama_pertemuan, pt.nilai, pt.waktu_kumpul, pt.file_jawaban
         FROM tugas t
         JOIN mata_pelajaran mp ON mp.id = t.mapel_id
         JOIN pertemuan p ON p.id = t.pertemuan_id
+        JOIN kelas k ON k.id = t.kelas_id
+        JOIN tahun_ajaran ta ON ta.id = k.tahun_ajaran_id
         LEFT JOIN pengumpulan_tugas pt ON pt.tugas_id = t.id AND pt.taruna_id = $taruna_id
+        WHERE ta.status = 'aktif'
+          AND (mp.jurusan = 'Semua' OR mp.jurusan = ?)
         ORDER BY t.deadline ASC";
-$result = mysqli_query($koneksi, $sql);
+$stmt = mysqli_prepare($koneksi, $sql);
+mysqli_stmt_bind_param($stmt, "s", $jurusan_taruna);
+mysqli_stmt_execute($stmt);
+$result = mysqli_stmt_get_result($stmt);
 
 $page_title = 'Tugas Saya'; $menu_active = 'tugas';
 $branding = require __DIR__ . '/../../config/branding.php';
