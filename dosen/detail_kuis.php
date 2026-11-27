@@ -26,12 +26,22 @@ if ($kelas_id <= 0) {
 }
 
 // Ambil hasil pengerjaan taruna
+// Kolom waktu_selesai di kuis_jawaban: ditambah via ALTER TABLE jika belum ada
 $q_hasil = mysqli_query($koneksi, 
     "SELECT kj.skor, kj.waktu_selesai, u.nama_lengkap, t.nit 
      FROM kuis_jawaban kj 
      JOIN taruna t ON t.id = kj.taruna_id 
      JOIN users u ON u.id = t.user_id 
      WHERE kj.kuis_id = $kuis_id ORDER BY kj.skor DESC");
+// Fallback: jika kolom waktu_selesai belum ada di tabel
+if (!$q_hasil) {
+    $q_hasil = mysqli_query($koneksi, 
+        "SELECT kj.skor, NULL AS waktu_selesai, u.nama_lengkap, t.nit 
+         FROM kuis_jawaban kj 
+         JOIN taruna t ON t.id = kj.taruna_id 
+         JOIN users u ON u.id = t.user_id 
+         WHERE kj.kuis_id = $kuis_id ORDER BY kj.skor DESC");
+}
 
 // Hitung statistik
 $total_taruna = mysqli_num_rows($q_hasil);
@@ -102,7 +112,7 @@ include __DIR__ . '/../includes/header.php';
                                     <td class="text-muted small"><?= $no++ ?></td>
                                     <td class="fw-bold"><?= e($r['nama_lengkap']) ?></td>
                                     <td><code><?= e($r['nit']) ?></code></td>
-                                    <td><small class="text-muted"><?= date('d M Y, H:i', strtotime($r['waktu_selesai'])) ?></small></td>
+                                    <td><small class="text-muted"><?= !empty($r['waktu_selesai']) ? date('d M Y, H:i', strtotime($r['waktu_selesai'])) : '<em>-</em>' ?></small></td>
                                     <td class="text-center">
                                         <span class="badge <?= $badge ?> fs-6 px-3"><?= $r['skor'] ?></span>
                                     </td>

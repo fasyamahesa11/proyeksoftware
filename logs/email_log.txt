@@ -9,4 +9,25 @@ Terima kasih telah mendaftar di Mulia Angkasa Akademi.
 NPM Anda adalah: 202601003
 
 Silakan tunggu persetujuan Admin sebelum bisa login.
+======================================================================================
+TANGGAL : 2026-11-25 20:07:09
+KE      : ahmadadiebjain16@gmail.com
+SUBJECT : Pendaftaran Berhasil - NPM Anda: 202601003
+-------------------------------------------
+GAGAL KIRIM SMTP: SMTP Error: Could not connect to SMTP host. Failed to connect to server SMTP server error: Failed to connect to server Additional SMTP info: php_network_getaddresses: getaddrinfo for smtp.gmail.com failed: No such host is known. 
+
+
+        Selamat Datang di Mulia Angkasa Akademi!
+        Halo Ahmad Adib Jain,
+        Terima kasih telah mendaftar. Akun Anda berhasil dibuat dengan detail berikut:
+        
+            Username: adib
+            NPM: 202601003
+            Jurusan: AVSEC
+        
+        Penting: Akun Anda saat ini berstatus Pending. Silakan tunggu persetujuan dari Admin sebelum Anda dapat login.
+        
+        Salam,Tim IT Mulia Angkasa Akademi
+    
 ===========================================
+

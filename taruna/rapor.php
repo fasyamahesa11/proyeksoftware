@@ -90,7 +90,7 @@ include __DIR__ . '/../includes/header.php';
 <div class="app-wrapper">
     <?php include __DIR__ . '/../includes/sidebar.php'; ?>
     <div class="app-main">
-        <?php include __DIR__ . '/../includes/navbar.php'; ?>
+        <?php include __DIR__ . '/../includes/navbar.php'; ?> 
         <main class="app-content">
             
             <!-- HEADER RAPOR -->

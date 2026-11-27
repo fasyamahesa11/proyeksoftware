@@ -9,14 +9,14 @@ $q_dosen = mysqli_query($koneksi, "SELECT id FROM dosen WHERE user_id = $user_id
 $d_dosen = mysqli_fetch_assoc($q_dosen);
 $dosen_id = $d_dosen['id'] ?? 0;
 
-// 2. QUERY SUPER AMAN: Kuis pasti muncul walaupun tabel pengampu kosong
-$sql = "SELECT DISTINCT q.*, mp.nama_mapel, p.nama_pertemuan, k.mapel_id, k.id AS kelas_id_asli
+// 2. QUERY LANGSUNG DARI TABEL KUIS (kelas_id ada di kuis, bukan di pertemuan)
+$sql = "SELECT DISTINCT q.*, mp.nama_mapel, p.nama_pertemuan, q.kelas_id AS kelas_id_asli, q.mapel_id
         FROM kuis q
         LEFT JOIN pertemuan p ON p.id = q.pertemuan_id
-        LEFT JOIN kelas k ON k.id = p.kelas_id
-        LEFT JOIN mata_pelajaran mp ON mp.id = k.mapel_id
-        LEFT JOIN pengampu pg ON pg.mapel_id = mp.id
-        WHERE mp.dosen_id = $dosen_id OR pg.dosen_id = $dosen_id
+        LEFT JOIN mata_pelajaran mp ON mp.id = q.mapel_id
+        LEFT JOIN kelas k ON k.id = q.kelas_id
+        LEFT JOIN pengampu pg ON pg.mapel_id = q.mapel_id
+        WHERE mp.dosen_id = $dosen_id OR pg.dosen_id = $dosen_id OR k.dosen_id = $dosen_id
         ORDER BY q.id DESC";
 
 $result = mysqli_query($koneksi, $sql);

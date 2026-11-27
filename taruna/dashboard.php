@@ -10,11 +10,13 @@ mysqli_stmt_execute($stmt);
 $data_taruna = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 $jurusan_taruna = $data_taruna['jurusan'] ?? 'Semua';
 
+// Ambil Tahun Ajaran Aktif
 $ta = mysqli_fetch_assoc(mysqli_query($koneksi, "SELECT id FROM tahun_ajaran WHERE status = 'aktif' LIMIT 1"));
 $ta_id = $ta['id'] ?? 0;
 
-$sql = "SELECT mp.id AS mapel_id, mp.kode_mapel, mp.nama_mapel, 
-               k.id AS kelas_id, u.nama_lengkap AS nama_dosen
+// Ambil mapel untuk tahun aktif
+$sql = "SELECT mp.id AS mapel_id, mp.kode_mapel, mp.nama_mapel, mp.deskripsi, 
+               k.id AS kelas_id, k.kode_kelas, u.nama_lengkap AS nama_dosen
         FROM mata_pelajaran mp
         JOIN kelas k ON k.mapel_id = mp.id
         LEFT JOIN dosen d ON d.id = k.dosen_id

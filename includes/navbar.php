@@ -1,24 +1,27 @@
 <?php
 /**
  * NAVBAR - Topbar atas dengan search, notifikasi, dan user dropdown
- * Variabel yang perlu disiapkan:
- *   $page_title → judul halaman saat ini
- *   $branding   → array dari branding.php
  */
 
 if (!isset($branding)) {
     $branding = require __DIR__ . '/../config/branding.php';
 }
 
+// 1. Definisikan variabel session TERLEBIH DAHULU
+$user_id_nav = $_SESSION['user_id'] ?? 0;
 $nama_user   = $_SESSION['nama_lengkap'] ?? 'User';
 $role_user   = $_SESSION['role'] ?? 'guest';
 $initial     = strtoupper(substr($nama_user, 0, 1));
 $base_url    = baseUrl();
-$user_id_nav = $_SESSION['user_id'] ?? 0;
 
-// ==========================================
-// LOGIKA PENGAMBILAN NOTIFIKASI DARI DATABASE
-// ==========================================
+// 2. Baru ambil foto profil (sekarang $user_id_nav sudah ada)
+$foto_profil_user = null;
+if ($user_id_nav > 0) {
+    $q_foto = mysqli_query($koneksi, "SELECT foto_profil FROM users WHERE id = $user_id_nav");
+    $foto_profil_user = mysqli_fetch_assoc($q_foto)['foto_profil'] ?? null;
+}
+
+// 3. Logika Notifikasi
 $notifs = [];
 $total_unread = 0;
 
@@ -193,6 +196,7 @@ if ($user_id_nav > 0) {
         font-size: 0.95rem;
         flex-shrink: 0;
         box-shadow: 0 2px 6px -1px rgba(37, 99, 235, 0.4);
+        object-fit: cover; /* Tambahan untuk foto */
     }
     .navbar-user-info {
         text-align: left;
@@ -254,7 +258,7 @@ if ($user_id_nav > 0) {
     <!-- Judul halaman -->
     <h1 class="navbar-title d-none d-md-block"><?= e($page_title ?? 'Dashboard') ?></h1>
 
-    <!-- Search (opsional, dari branding.php) -->
+    <!-- Search -->
     <?php if (!empty($branding['fitur']['pencarian_global'])): ?>
     <form action="<?= $base_url ?>/pencarian.php" method="GET" class="navbar-search d-none d-md-block">
         <i class="bi bi-search"></i>
@@ -315,7 +319,14 @@ if ($user_id_nav > 0) {
         <!-- User dropdown -->
         <div class="dropdown">
             <button class="navbar-user" data-bs-toggle="dropdown" aria-expanded="false">
-                <div class="navbar-user-avatar"><?= e($initial) ?></div>
+                
+                <!-- PERBAIKAN: Tampilkan Foto Profil jika ada, jika tidak, tampilkan inisial -->
+                <?php if (!empty($foto_profil_user) && file_exists(__DIR__ . '/../uploads/profil/' . $foto_profil_user)): ?>
+                    <img src="<?= $base_url ?>/uploads/profil/<?= e($foto_profil_user) ?>" alt="Foto" class="navbar-user-avatar">
+                <?php else: ?>
+                    <div class="navbar-user-avatar"><?= e($initial) ?></div>
+                <?php endif; ?>
+
                 <div class="navbar-user-info d-none d-md-block">
                     <strong><?= e($nama_user) ?></strong>
                     <small><?= e($role_user) ?></small>

@@ -33,14 +33,31 @@ if ($taruna_id === 0) {
 }
 
 // Cek jadwal absensi masih buka
-$q = mysqli_query($koneksi, "SELECT absensi_buka, absensi_tutup FROM pertemuan WHERE id = $pertemuan_id");
+$q = mysqli_query($koneksi, "SELECT absensi_buka, absensi_tutup, ada_absensi FROM pertemuan WHERE id = $pertemuan_id");
 $p = mysqli_fetch_assoc($q);
 $sekarang = date('Y-m-d H:i:s');
 $is_buka = false;
 
+// Cara 1: Cek window waktu absensi (toggle "Buka Cepat 2 Jam" atau auto_buka)
 if ($p && $p['absensi_buka'] && $p['absensi_tutup']) {
     if ($sekarang >= $p['absensi_buka'] && $sekarang <= $p['absensi_tutup']) { 
         $is_buka = true; 
+    }
+}
+
+// Cara 2: Cek flag ada_absensi = 1
+if (!$is_buka && isset($p['ada_absensi']) && $p['ada_absensi'] == 1) {
+    $is_buka = true;
+}
+
+// Cara 3 (FIX): Cek apakah dosen sudah check-in untuk pertemuan ini (sesi sedang berlangsung)
+// Dosen bisa buka presensi tanpa auto_buka_taruna → tetap izinkan taruna absen
+if (!$is_buka) {
+    $q_dosen_aktif = mysqli_query($koneksi, 
+        "SELECT id FROM absensi_dosen WHERE pertemuan_id = $pertemuan_id AND kelas_id = $kelas_id LIMIT 1"
+    );
+    if ($q_dosen_aktif && mysqli_num_rows($q_dosen_aktif) > 0) {
+        $is_buka = true;
     }
 }
 
