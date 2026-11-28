@@ -5,8 +5,8 @@
 
 // Konfigurasi SMTP
 define('USE_SMTP', true); // Ubah jadi true jika sudah setup Gmail
-define('SMTP_EMAIL', 'asamahesa011@gmail.com'); // GANTI DENGAN EMAIL ANDA
-define('SMTP_PASS', 'llqd kauj dxvk opjm'); // GANTI DENGAN 16 DIGIT APP PASSWORD
+define('SMTP_EMAIL', 'muliaangkasaakademi@gmail.com'); // GANTI DENGAN EMAIL ANDA
+define('SMTP_PASS', 'rsnf vgha jdok bquo'); // GANTI DENGAN 16 DIGIT APP PASSWORD
 
 function kirimEmail($to, $subject, $body_html) {
     if (!USE_SMTP) {

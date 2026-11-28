@@ -5,7 +5,7 @@ cekRole('admin');
 $keyword = trim($_GET['q'] ?? '');
 
 $sql = "SELECT t.id, t.nit AS npm, t.angkatan, t.jurusan, 
-               u.nama_lengkap, u.email, u.status, u.username
+               u.nama_lengkap, u.email, u.status, u.username, u.foto_profil
         FROM taruna t
         JOIN users u ON u.id = t.user_id";
 
@@ -103,9 +103,13 @@ include __DIR__ . '/../../includes/header.php';
                                         <td class="text-center text-muted"><?= $no++ ?></td>
                                         <td>
                                             <div class="d-flex align-items-center gap-2">
-                                                <div style="width:36px;height:36px;border-radius:50%;background:var(--info);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.9rem;">
-                                                    <?= strtoupper(substr($row['nama_lengkap'], 0, 1)) ?>
-                                                </div>
+                                                <?php if (!empty($row['foto_profil']) && file_exists(__DIR__ . '/../../uploads/profil/' . $row['foto_profil'])): ?>
+                                                    <img src="<?= baseUrl() ?>/uploads/profil/<?= e($row['foto_profil']) ?>" alt="Foto" class="rounded-circle" style="width:36px;height:36px;object-fit:cover;border:2px solid var(--border);">
+                                                <?php else: ?>
+                                                    <div style="width:36px;height:36px;border-radius:50%;background:var(--info);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.9rem;">
+                                                        <?= strtoupper(substr($row['nama_lengkap'], 0, 1)) ?>
+                                                    </div>
+                                                <?php endif; ?>
                                                 <div>
                                                     <div class="fw-bold text-dark"><?= e($row['nama_lengkap']) ?></div>
                                                     <small class="text-muted" style="font-size:0.75rem;"><?= e($row['email']) ?></small>

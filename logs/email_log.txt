@@ -31,3 +31,69 @@ GAGAL KIRIM SMTP: SMTP Error: Could not connect to SMTP host. Failed to connect 
     
 ===========================================
 
+===========================================
+TANGGAL : 2026-11-27 17:46:50
+KE      : rianadriansyah2021@gmail.com
+SUBJECT : Pendaftaran Berhasil - NPM Anda: 202601004
+-------------------------------------------
+GAGAL KIRIM SMTP: SMTP Error: Could not authenticate. SMTP server error: QUIT command failed
+
+
+        Selamat Datang di Mulia Angkasa Akademi!
+        Halo Adriansyah Ruswandi,
+        Terima kasih telah mendaftar. Akun Anda berhasil dibuat dengan detail berikut:
+        
+            Username: adriansyah
+            NPM: 202601004
+            Jurusan: AVSEC
+        
+        Penting: Akun Anda saat ini berstatus Pending. Silakan tunggu persetujuan dari Admin sebelum Anda dapat login.
+        
+        Salam,Tim IT Mulia Angkasa Akademi
+    
+===========================================
+
+===========================================
+TANGGAL : 2026-11-28 11:10:18
+KE      : adityaalesis8@gmail.com
+SUBJECT : Pendaftaran Berhasil - NPM Anda: 192301001
+-------------------------------------------
+GAGAL KIRIM SMTP: SMTP Error: Could not authenticate. SMTP server error: QUIT command failed
+
+
+        Selamat Datang di Mulia Angkasa Akademi!
+        Halo Imam Sugianto,
+        Terima kasih telah mendaftar. Akun Anda berhasil dibuat dengan detail berikut:
+        
+            Username: ImamJonson
+            NPM: 192301001
+            Jurusan: AVSEC
+        
+        Penting: Akun Anda saat ini berstatus Pending. Silakan tunggu persetujuan dari Admin sebelum Anda dapat login.
+        
+        Salam,Tim IT Mulia Angkasa Akademi
+    
+===========================================
+
+===========================================
+TANGGAL : 2026-11-28 11:17:22
+KE      : ffzjjwalker011@gmail.com
+SUBJECT : Pendaftaran Berhasil - NPM Anda: 202601005
+-------------------------------------------
+GAGAL KIRIM SMTP: SMTP Error: Could not connect to SMTP host. Failed to connect to server SMTP server error: Failed to connect to server Additional SMTP info: php_network_getaddresses: getaddrinfo for smtp.gmail.com failed: No such host is known. 
+
+
+        Selamat Datang di Mulia Angkasa Akademi!
+        Halo mahesa,
+        Terima kasih telah mendaftar. Akun Anda berhasil dibuat dengan detail berikut:
+        
+            Username: mahesa
+            NPM: 202601005
+            Jurusan: AVSEC
+        
+        Penting: Akun Anda saat ini berstatus Pending. Silakan tunggu persetujuan dari Admin sebelum Anda dapat login.
+        
+        Salam,Tim IT Mulia Angkasa Akademi
+    
+===========================================
+

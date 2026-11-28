@@ -6,7 +6,7 @@ cekRole('admin');
 $keyword = trim($_GET['q'] ?? '');
 
 $sql = "SELECT d.id, d.nip, d.bidang_keahlian, d.jabatan, 
-               u.nama_lengkap, u.email, u.status
+               u.nama_lengkap, u.email, u.status, u.foto_profil
         FROM dosen d
         JOIN users u ON u.id = d.user_id";
 
@@ -246,9 +246,13 @@ include __DIR__ . '/../../includes/header.php';
                                         <!-- Kolom Profil -->
                                         <td>
                                             <div class="d-flex align-items-center gap-3">
-                                                <div class="avatar-circle">
-                                                    <?= strtoupper(substr($row['nama_lengkap'], 0, 1)) ?>
-                                                </div>
+                                                <?php if (!empty($row['foto_profil']) && file_exists(__DIR__ . '/../../uploads/profil/' . $row['foto_profil'])): ?>
+                                                    <img src="<?= baseUrl() ?>/uploads/profil/<?= e($row['foto_profil']) ?>" alt="Foto" class="rounded-circle" style="width:42px;height:42px;object-fit:cover;border:2px solid var(--border-color);">
+                                                <?php else: ?>
+                                                    <div class="avatar-circle">
+                                                        <?= strtoupper(substr($row['nama_lengkap'], 0, 1)) ?>
+                                                    </div>
+                                                <?php endif; ?>
                                                 <div>
                                                     <div class="fw-bold" style="font-size: 0.95rem;"><?= e($row['nama_lengkap']) ?></div>
                                                     <div class="mt-1">

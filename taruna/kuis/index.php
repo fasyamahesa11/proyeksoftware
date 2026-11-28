@@ -4,194 +4,57 @@ cekRole('taruna');
 
 $user_id = $_SESSION['user_id'];
 
-// 1. Ambil data Taruna (ID dan Jurusan)
-$stmt_taruna = mysqli_prepare($koneksi, "SELECT id, jurusan FROM taruna WHERE user_id = ? LIMIT 1");
-mysqli_stmt_bind_param($stmt_taruna, "i", $user_id);
-mysqli_stmt_execute($stmt_taruna);
-$data_taruna = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_taruna));
-$taruna_id      = (int)($data_taruna['id'] ?? 0);
-$jurusan_taruna = $data_taruna['jurusan'] ?? 'AVSEC';
-
-// 2. Query Kuis dengan Filter Jurusan + JOIN skor taruna
-$sql = "SELECT k.*, mp.nama_mapel, p.nama_pertemuan,
-               kj.skor, kj.waktu_selesai
-        FROM kuis k
-        JOIN mata_pelajaran mp ON mp.id = k.mapel_id
-        JOIN pertemuan p ON p.id = k.pertemuan_id
-        JOIN kelas kl ON kl.id = k.kelas_id
-        JOIN tahun_ajaran ta ON ta.id = kl.tahun_ajaran_id
-        LEFT JOIN kuis_jawaban kj ON kj.kuis_id = k.id AND kj.taruna_id = ?
-        WHERE ta.status = 'aktif'
-          AND (mp.jurusan = 'Semua' OR mp.jurusan = ?)
-        ORDER BY k.created_at DESC";
-
-// 3. Eksekusi dengan Prepared Statement
-$stmt = mysqli_prepare($koneksi, $sql);
-mysqli_stmt_bind_param($stmt, "is", $taruna_id, $jurusan_taruna);
+// 1. Ambil ID Taruna & Jurusan
+$stmt = mysqli_prepare($koneksi, "SELECT id, jurusan FROM taruna WHERE user_id = ? LIMIT 1");
+mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
-$result = mysqli_stmt_get_result($stmt);
+$taruna = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+$taruna_id = $taruna['id'] ?? 0;
+$jurusan_taruna = $taruna['jurusan'] ?? 'Semua';
 
-$page_title = 'Kuis Saya'; $menu_active = 'kuis';
+// 2. Ambil Tahun Ajaran Aktif
+$ta = mysqli_fetch_assoc(mysqli_query($koneksi, "SELECT id FROM tahun_ajaran WHERE status = 'aktif' LIMIT 1"));
+$ta_id = $ta['id'] ?? 0;
+
+// 3. Filter Jurusan
+$filter_jurusan = ($jurusan_taruna === 'Semua') ? "" : "AND (mp.jurusan = 'Semua' OR mp.jurusan = '$jurusan_taruna')";
+
+// ==========================================
+// AMBIL DATA KUIS
+// ==========================================
+$sql_kuis = "SELECT k.*, mp.nama_mapel, p.nama_pertemuan, kj.skor, kj.waktu_selesai
+             FROM kuis k
+             JOIN mata_pelajaran mp ON mp.id = k.mapel_id
+             JOIN pertemuan p ON p.id = k.pertemuan_id
+             JOIN kelas kl ON kl.id = k.kelas_id
+             LEFT JOIN kuis_jawaban kj ON kj.kuis_id = k.id AND kj.taruna_id = $taruna_id
+             WHERE kl.tahun_ajaran_id = ? $filter_jurusan
+             ORDER BY k.created_at DESC";
+$stmt = mysqli_prepare($koneksi, $sql_kuis);
+mysqli_stmt_bind_param($stmt, "i", $ta_id);
+mysqli_stmt_execute($stmt);
+$result_kuis = mysqli_stmt_get_result($stmt);
+
+// ==========================================
+// AMBIL DATA FORUM
+// ==========================================
+$sql_forum = "SELECT f.*, mp.nama_mapel, p.nama_pertemuan, u.nama_lengkap AS nama_pembuat
+              FROM forum f
+              JOIN mata_pelajaran mp ON mp.id = f.mapel_id
+              JOIN pertemuan p ON p.id = f.pertemuan_id
+              JOIN kelas kl ON kl.id = f.kelas_id
+              JOIN users u ON u.id = f.user_id
+              WHERE kl.tahun_ajaran_id = ? $filter_jurusan
+              ORDER BY f.created_at DESC";
+$stmt = mysqli_prepare($koneksi, $sql_forum);
+mysqli_stmt_bind_param($stmt, "i", $ta_id);
+mysqli_stmt_execute($stmt);
+$result_forum = mysqli_stmt_get_result($stmt);
+
+$page_title = 'Asesmen & Forum'; $menu_active = 'kuis';
 $branding = require __DIR__ . '/../../config/branding.php';
 include __DIR__ . '/../../includes/header.php';
 ?>
-
-<style>
-    /* --- CSS KHUSUS UNTUK KARTU KUIS --- */
-    
-    .quiz-card-wrapper {
-        background: #fff;
-        border: 1px solid #e2e8f0;
-        border-radius: 16px;
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        position: relative;
-        overflow: hidden;
-    }
-    .quiz-card-wrapper:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 15px 30px -10px rgba(37, 99, 235, 0.15);
-        border-color: #bfdbfe;
-    }
-
-    /* Bagian Atas Card */
-    .quiz-card-header {
-        padding: 20px 20px 0;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-    }
-    
-    /* Badge Mapel yang di-clamp (dipotong) */
-    .quiz-badge-mapel {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        background: #eff6ff;
-        color: #1e40af;
-        font-size: 0.75rem;
-        font-weight: 700;
-        padding: 6px 12px;
-        border-radius: 8px;
-        max-width: max-content;
-        /* Mencegah text panjang meluber */
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        max-width: 100%;
-    }
-
-    .quiz-pertemuan {
-        font-size: 0.75rem;
-        color: #64748b;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-    }
-
-    /* Bagian Body Card */
-    .quiz-card-body {
-        padding: 16px 20px;
-        flex-grow: 1;
-    }
-    
-    .quiz-title {
-        font-size: 1.1rem;
-        font-weight: 800;
-        color: #0f172a;
-        margin-bottom: 8px;
-        line-height: 1.4;
-    }
-
-    .quiz-desc {
-        font-size: 0.85rem;
-        color: #64748b;
-        line-height: 1.5;
-        display: -webkit-box;
-        -webkit-line-clamp: 2; /* Maksimal 2 baris */
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        margin-bottom: 0;
-    }
-
-    /* Bagian Footer Card (Tombol / Skor) */
-    .quiz-card-footer {
-        padding: 0 20px 20px;
-    }
-
-    /* Desain Tombol Kerjakan */
-    .btn-kerjakan {
-        background: linear-gradient(135deg, #1e40af, #3b82f6);
-        color: #fff;
-        border: none;
-        border-radius: 10px;
-        padding: 12px;
-        font-weight: 700;
-        font-size: 0.9rem;
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        transition: all 0.2s;
-        box-shadow: 0 4px 12px -4px rgba(59, 130, 246, 0.5);
-        text-decoration: none;
-    }
-    .btn-kerjakan:hover {
-        filter: brightness(1.1);
-        color: #fff;
-        box-shadow: 0 6px 16px -4px rgba(59, 130, 246, 0.6);
-    }
-
-    /* Desain Box Skor Selesai */
-    .score-box {
-        background: #f0fdf4;
-        border: 1px solid #bbf7d0;
-        border-radius: 12px;
-        padding: 12px 16px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    }
-    .score-label {
-        font-size: 0.75rem;
-        color: #166534;
-        font-weight: 600;
-        margin-bottom: 2px;
-    }
-    .score-date {
-        font-size: 0.65rem;
-        color: #15803d;
-        opacity: 0.8;
-    }
-    .score-value {
-        font-size: 1.6rem;
-        font-weight: 800;
-        color: #16a34a;
-        line-height: 1;
-    }
-    .score-value span {
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #15803d;
-    }
-
-    /* Indikator Status di Pojok Kanan Atas */
-    .status-indicator {
-        position: absolute;
-        top: 20px;
-        right: 20px;
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-    }
-    .status-indicator.pending { background: #f59e0b; box-shadow: 0 0 0 4px #fef3c7; }
-    .status-indicator.done { background: #10b981; box-shadow: 0 0 0 4px #d1fae5; }
-</style>
-
 <div class="app-wrapper">
     <?php include __DIR__ . '/../../includes/sidebar.php'; ?>
     <div class="app-main">
@@ -199,65 +62,84 @@ include __DIR__ . '/../../includes/header.php';
         <main class="app-content">
             
             <div class="page-header animate-in mb-4">
-                <h1 class="fw-bold" style="font-size: 1.8rem; letter-spacing: -0.5px;">Kuis Saya</h1>
-                <p class="text-muted">Daftar kuis yang tersedia dan riwayat nilai Anda.</p>
+                <h1>Asesmen & Forum</h1>
+                <p>Daftar asesmen (kuis) dan forum diskusi dari semua mata pelajaran Anda.</p>
             </div>
 
-            <div class="row g-4 animate-in animate-delay-1">
-                <?php if (mysqli_num_rows($result) > 0): ?>
-                    <?php while($k = mysqli_fetch_assoc($result)): 
-                        // Cek dengan !== null agar skor 0 tetap dianggap "selesai"
-                        $sudah_selesai = (isset($k['skor']) && $k['skor'] !== null);
-                    ?>
-                        <div class="col-md-6 col-lg-4">
-                            <div class="quiz-card-wrapper">
-                                <!-- Indikator Status (Titik Warna) -->
-                                <div class="status-indicator <?= $sudah_selesai ? 'done' : 'pending' ?>" title="<?= $sudah_selesai ? 'Selesai' : 'Belum Dikerjakan' ?>"></div>
-
-                                <!-- Header: Mapel & Pertemuan -->
-                                <div class="quiz-card-header">
-                                    <span class="quiz-badge-mapel" title="<?= e($k['nama_mapel']) ?>">
-                                        <i class="bi bi-book"></i> <?= e($k['nama_mapel']) ?>
-                                    </span>
-                                    <span class="quiz-pertemuan">
-                                        <i class="bi bi-calendar-event"></i> <?= e($k['nama_pertemuan']) ?>
-                                    </span>
-                                </div>
-
-                                <!-- Body: Judul & Deskripsi -->
-                                <div class="quiz-card-body">
-                                    <h5 class="quiz-title"><?= e($k['judul']) ?></h5>
-                                    <p class="quiz-desc"><?= e($k['deskripsi'] ?: 'Tidak ada deskripsi.') ?></p>
-                                </div>
-                                
-                                <!-- Footer: Aksi / Skor -->
-                                <div class="quiz-card-footer">
+            <!-- SECTION 1: ASESMEN (KUIS) -->
+            <div class="mb-5 animate-in animate-delay-1">
+                <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
+                    <i class="bi bi-patch-question text-primary"></i> Asesmen (Kuis)
+                </h5>
+                
+                <div class="row g-3">
+                    <?php if (mysqli_num_rows($result_kuis) > 0): ?>
+                        <?php while($k = mysqli_fetch_assoc($result_kuis)): 
+                            $sudah_selesai = ($k['skor'] !== null);
+                        ?>
+                            <div class="col-md-6 col-lg-4">
+                                <div class="card-modern h-100 d-flex flex-column <?= $sudah_selesai ? 'border-top border-4 border-success' : 'border-top border-4 border-warning' ?>" style="border-top-width: 4px !important;">
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <span class="badge bg-primary"><?= e($k['nama_mapel']) ?></span>
+                                        <small class="text-muted" style="font-size:0.75rem;"><?= e($k['nama_pertemuan']) ?></small>
+                                    </div>
+                                    <h5 class="fw-bold mb-2"><?= e($k['judul']) ?></h5>
+                                    <p class="small text-muted flex-grow-1"><?= e($k['deskripsi'] ?: 'Tidak ada deskripsi.') ?></p>
+                                    
                                     <?php if ($sudah_selesai): ?>
-                                        <div class="score-box">
-                                            <div>
-                                                <div class="score-label">Skor Akhir</div>
-                                                <div class="score-date"><?= date('d M Y', strtotime($k['waktu_selesai'])) ?></div>
-                                            </div>
-                                            <div class="score-value"><?= $k['skor'] ?><span>/100</span></div>
+                                        <div class="bg-success bg-opacity-10 text-success p-3 rounded mt-2 text-center">
+                                            <div style="font-size:0.8rem;">Skor Anda:</div>
+                                            <div style="font-size:1.8rem; font-weight:800; line-height:1;"><?= $k['skor'] ?><span style="font-size:1rem; font-weight:500;">/100</span></div>
+                                            <small style="font-size:0.7rem;"><?= date('d M Y, H:i', strtotime($k['waktu_selesai'])) ?></small>
                                         </div>
                                     <?php else: ?>
-                                        <a href="<?= baseUrl() ?>/taruna/kerjakan_kuis.php?kuis_id=<?= $k['id'] ?>&kelas_id=<?= $k['kelas_id'] ?>" class="btn-kerjakan">
+                                        <a href="<?= baseUrl() ?>/taruna/kerjakan_kuis.php?kuis_id=<?= $k['id'] ?>&kelas_id=<?= $k['kelas_id'] ?>" class="btn-modern primary w-100 mt-2 justify-content-center">
                                             <i class="bi bi-pencil-square"></i> Kerjakan Sekarang
                                         </a>
                                     <?php endif; ?>
                                 </div>
                             </div>
-                        </div>
-                    <?php endwhile; ?>
-                <?php else: ?>
-                    <div class="col-12">
-                        <div class="alert alert-info d-flex align-items-center gap-2">
-                            <i class="bi bi-info-circle-fill fs-5"></i>
-                            <div>Belum ada kuis yang tersedia saat ini.</div>
-                        </div>
-                    </div>
-                <?php endif; ?>
+                        <?php endwhile; ?>
+                    <?php else: ?>
+                        <div class="col-12"><div class="alert alert-info"><i class="bi bi-info-circle-fill me-2"></i> Belum ada asesmen yang tersedia.</div></div>
+                    <?php endif; ?>
+                </div>
             </div>
+
+            <!-- SECTION 2: FORUM DISKUSI -->
+            <div class="animate-in animate-delay-2">
+                <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
+                    <i class="bi bi-chat-dots text-info"></i> Forum Diskusi
+                </h5>
+                
+                <div class="row g-3">
+                    <?php if (mysqli_num_rows($result_forum) > 0): ?>
+                        <?php while($f = mysqli_fetch_assoc($result_forum)): ?>
+                            <div class="col-md-6">
+                                <div class="card-modern h-100 d-flex flex-column">
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <span class="badge bg-info text-white"><?= e($f['nama_mapel']) ?></span>
+                                        <small class="text-muted" style="font-size:0.75rem;"><?= e($f['nama_pertemuan']) ?></small>
+                                    </div>
+                                    <h6 class="fw-bold mb-1"><?= e($f['judul']) ?></h6>
+                                    <small class="text-muted mb-3 d-block">
+                                        Oleh: <?= e($f['nama_pembuat']) ?> • <?= date('d M Y', strtotime($f['created_at'])) ?>
+                                    </small>
+                                    <p class="small text-muted flex-grow-1" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                        <?= e($f['isi']) ?>
+                                    </p>
+                                    <a href="<?= baseUrl() ?>/detail_forum.php?forum_id=<?= $f['id'] ?>&kelas_id=<?= $f['kelas_id'] ?>" class="btn-modern outline w-100 mt-3 justify-content-center">
+                                        <i class="bi bi-chat-square-text"></i> Buka Diskusi
+                                    </a>
+                                </div>
+                            </div>
+                        <?php endwhile; ?>
+                    <?php else: ?>
+                        <div class="col-12"><div class="alert alert-info"><i class="bi bi-info-circle-fill me-2"></i> Belum ada forum diskusi yang tersedia.</div></div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
         </main>
     </div>
 </div>

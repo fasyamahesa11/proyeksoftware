@@ -51,6 +51,34 @@ include __DIR__ . '/../includes/header.php';
     .content-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0; }
     .content-icon.materi { background: #eff6ff; color: #2563eb; }
     .content-icon.tugas  { background: #f0fdf4; color: #16a34a; }
+    
+    /* CSS UNTUK KARTU AKTIVITAS */
+    .activity-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.2s;
+        height: 100%;
+        text-align: center;
+        background: #fff;
+    }
+    .activity-card:hover {
+        border-color: var(--primary);
+        background: #f8fafc;
+    }
+    .activity-card.selected {
+        border-color: var(--primary);
+        background: #eff6ff;
+    }
+    .activity-card.disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
+    }
 </style>
 
 <div class="app-wrapper">
@@ -143,6 +171,8 @@ include __DIR__ . '/../includes/header.php';
                                         </ul>
 
                                         <div class="tab-content">
+                                            <!-- KONTEN TAB (Materi, Tugas, Absensi, Kuis, Forum) TETAP SAMA -->
+                                            <!-- Anda bisa copy-paste dari file sebelumnya, atau biarkan seperti ini -->
                                             
                                             <!-- TAB MATERI -->
                                             <?php if ($p['ada_materi']): ?>
@@ -171,67 +201,19 @@ include __DIR__ . '/../includes/header.php';
                                             </div>
                                             <?php endif; ?>
 
-                                            <!-- TAB DAFTAR HADIR (DENGAN FILTER JURUSAN) -->
+                                            <!-- TAB DAFTAR HADIR -->
                                             <?php if ($p['ada_absensi']): ?>
                                             <div class="tab-pane fade" id="absensi-<?= $p['id'] ?>">
-                                                <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
-                                                    <h6 class="fw-bold mb-0 text-primary">Sesi Daftar Hadir</h6>
-                                                    <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAbsen<?= $p['id'] ?>">Atur Waktu</button>
-                                                </div>
-                                                <div class="table-responsive">
-                                                    <table class="table table-bordered table-sm align-middle">
-                                                        <thead class="table-light">
-                                                            <tr>
-                                                                <th>Nama Taruna</th>
-                                                                <th class="text-center">Status</th>
-                                                                <th class="text-center">Waktu</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            <?php 
-                                                            // QUERY DIPERBAIKI: Tambah $filter_jurusan
-                                                            $q_taruna = mysqli_query($koneksi, "SELECT t.id AS taruna_id, u.nama_lengkap FROM taruna t JOIN users u ON u.id = t.user_id WHERE u.status = 'aktif' $filter_jurusan ORDER BY u.nama_lengkap ASC");
-                                                            
-                                                            if (mysqli_num_rows($q_taruna) > 0):
-                                                                while($tr = mysqli_fetch_assoc($q_taruna)):
-                                                                    $q_absen = mysqli_query($koneksi, "SELECT status, waktu_absen FROM absensi WHERE pertemuan_id = {$p['id']} AND taruna_id = {$tr['taruna_id']}");
-                                                                    $absen = mysqli_fetch_assoc($q_absen);
-                                                            ?>
-                                                                <tr>
-                                                                    <td><?= e($tr['nama_lengkap']) ?></td>
-                                                                    <td class="text-center"><?= $absen ? "<span class='badge bg-success'>{$absen['status']}</span>" : "<span class='badge bg-secondary'>Belum</span>" ?></td>
-                                                                    <td class="text-center small text-muted"><?= $absen ? date('H:i', strtotime($absen['waktu_absen'])) : '-' ?></td>
-                                                                </tr>
-                                                            <?php endwhile; else: ?>
-                                                                <tr><td colspan="3" class="text-center py-4 text-muted">Belum ada taruna di jurusan ini.</td></tr>
-                                                            <?php endif; ?>
-                                                        </tbody>
-                                                    </table>
-                                                </div>
+                                                <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2"><h6 class="fw-bold mb-0 text-primary">Sesi Daftar Hadir</h6><button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAbsen<?= $p['id'] ?>">Atur Waktu</button></div>
+                                                <div class="table-responsive"><table class="table table-bordered table-sm align-middle"><thead class="table-light"><tr><th>Nama Taruna</th><th class="text-center">Status</th><th class="text-center">Waktu</th></tr></thead><tbody><?php $q_taruna = mysqli_query($koneksi, "SELECT t.id AS taruna_id, u.nama_lengkap FROM taruna t JOIN users u ON u.id = t.user_id WHERE u.status = 'aktif' $filter_jurusan ORDER BY u.nama_lengkap ASC"); if(mysqli_num_rows($q_taruna) > 0): while($tr = mysqli_fetch_assoc($q_taruna)): $q_absen = mysqli_query($koneksi, "SELECT status, waktu_absen FROM absensi WHERE pertemuan_id = {$p['id']} AND taruna_id = {$tr['taruna_id']}"); $absen = mysqli_fetch_assoc($q_absen); ?><tr><td><?= e($tr['nama_lengkap']) ?></td><td class="text-center"><?= $absen ? "<span class='badge bg-success'>{$absen['status']}</span>" : "<span class='badge bg-secondary'>Belum</span>" ?></td><td class="text-center small text-muted"><?= $absen ? date('H:i', strtotime($absen['waktu_absen'])) : '-' ?></td></tr><?php endwhile; else: echo "<tr><td colspan='3' class='text-center py-3 text-muted'>Tidak ada Taruna di jurusan ini.</td></tr>"; endif; ?></tbody></table></div>
                                             </div>
                                             <?php endif; ?>
 
                                             <!-- TAB KUIS -->
                                             <?php if ($p['ada_kuis']): ?>
                                             <div class="tab-pane fade" id="kuis-<?= $p['id'] ?>">
-                                                <div class="d-flex justify-content-between mb-3">
-                                                    <h6 class="fw-bold text-primary">Daftar Kuis</h6>
-                                                    <a href="buat_kuis.php?pertemuan_id=<?= $p['id'] ?>&mapel_id=<?= $mapel['mapel_id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-primary">Buat Kuis Baru</a>
-                                                </div>
-                                                <?php 
-                                                $q_kuis = mysqli_query($koneksi, "SELECT * FROM kuis WHERE pertemuan_id = {$p['id']} AND kelas_id = {$kelas_id}");
-                                                if (mysqli_num_rows($q_kuis) > 0): while($k = mysqli_fetch_assoc($q_kuis)): ?>
-                                                    <div class="content-card mb-2">
-                                                        <div class="d-flex align-items-center gap-3">
-                                                            <div class="content-icon materi"><i class="bi bi-patch-question"></i></div>
-                                                            <div>
-                                                                <div class="fw-bold text-dark"><?= e($k['judul']) ?></div>
-                                                                <small class="text-muted"><?= e($k['deskripsi']) ?></small>
-                                                            </div>
-                                                        </div>
-                                                        <a href="detail_kuis.php?kuis_id=<?= $k['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-success">Kelola & Nilai</a>
-                                                    </div>
-                                                <?php endwhile; else: echo "<div class='alert alert-light border small py-2 mb-0'>Belum ada kuis untuk kelas ini.</div>"; endif; ?>
+                                                <div class="d-flex justify-content-between mb-3"><h6 class="fw-bold text-primary">Daftar Kuis</h6><a href="buat_kuis.php?pertemuan_id=<?= $p['id'] ?>&mapel_id=<?= $mapel['mapel_id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-primary">Buat Kuis Baru</a></div>
+                                                <?php $q_kuis = mysqli_query($koneksi, "SELECT * FROM kuis WHERE pertemuan_id = {$p['id']} AND kelas_id = {$kelas_id}"); if (mysqli_num_rows($q_kuis) > 0): while($k = mysqli_fetch_assoc($q_kuis)): ?><div class="content-card mb-2"><div class="d-flex align-items-center gap-3"><div class="content-icon materi"><i class="bi bi-patch-question"></i></div><div><div class="fw-bold text-dark"><?= e($k['judul']) ?></div></div></div><a href="detail_kuis.php?kuis_id=<?= $k['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-success">Kelola</a></div><?php endwhile; else: echo "<div class='alert alert-light border small py-2'>Belum ada kuis.</div>"; endif; ?>
                                             </div>
                                             <?php endif; ?>
 
@@ -274,6 +256,7 @@ include __DIR__ . '/../includes/header.php';
                     <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
                     <div class="mb-3"><label class="form-label small fw-bold">Nama Pertemuan</label><input type="text" name="nama_pertemuan" class="form-control" required></div>
                     <div class="mb-3"><label class="form-label small fw-bold">Tanggal</label><input type="date" name="tanggal" class="form-control" required></div>
+                    <div class="mb-3"><label class="form-label small fw-bold">Deskripsi Materi (Opsional)</label><textarea name="deskripsi" class="form-control" rows="3" placeholder="Jelaskan secara singkat apa yang akan dipelajari di pertemuan ini..."></textarea></div>
                 </div>
                 <div class="modal-footer border-0 pt-0"><button type="submit" class="btn btn-primary fw-bold">Simpan</button></div>
             </form>
@@ -281,7 +264,7 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
-<!-- ==================== MODAL PILIH AKTIVITAS ==================== -->
+<!-- ==================== MODAL PILIH AKTIVITAS (PERBAIKAN KLIK) ==================== -->
 <?php mysqli_data_seek($list_pertemuan, 0); while ($p = mysqli_fetch_assoc($list_pertemuan)): ?>
     <div class="modal fade" id="modalPilihAktivitas<?= $p['id'] ?>" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -291,21 +274,67 @@ include __DIR__ . '/../includes/header.php';
                     <form action="aktifkan_aktivitas.php" method="POST">
                         <input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>">
                         <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
+                        
                         <div class="row g-3">
-                            <div class="col-md-4"><label class="card p-3 text-center h-100 cursor-pointer" style="cursor: pointer; border: 2px solid #e2e8f0; border-radius: 12px;"><input type="checkbox" name="aktivitas[]" value="materi" class="d-none" <?= $p['ada_materi'] ? 'checked disabled' : '' ?>><i class="bi bi-file-earmark-text fs-1 text-primary mb-2"></i><h6 class="fw-bold">Materi</h6><?php if ($p['ada_materi']): ?><span class="badge bg-success mt-2">Aktif</span><?php endif; ?></label></div>
-                            <div class="col-md-4"><label class="card p-3 text-center h-100 cursor-pointer" style="cursor: pointer; border: 2px solid #e2e8f0; border-radius: 12px;"><input type="checkbox" name="aktivitas[]" value="tugas" class="d-none" <?= $p['ada_tugas'] ? 'checked disabled' : '' ?>><i class="bi bi-clipboard-check fs-1 text-success mb-2"></i><h6 class="fw-bold">Tugas</h6><?php if ($p['ada_tugas']): ?><span class="badge bg-success mt-2">Aktif</span><?php endif; ?></label></div>
-                            <div class="col-md-4"><label class="card p-3 text-center h-100 cursor-pointer" style="cursor: pointer; border: 2px solid #e2e8f0; border-radius: 12px;"><input type="checkbox" name="aktivitas[]" value="absensi" class="d-none" <?= $p['ada_absensi'] ? 'checked disabled' : '' ?>><i class="bi bi-calendar-check fs-1 text-warning mb-2"></i><h6 class="fw-bold">Daftar Hadir</h6><?php if ($p['ada_absensi']): ?><span class="badge bg-success mt-2">Aktif</span><?php endif; ?></label></div>
-                            <div class="col-md-4"><label class="card p-3 text-center h-100 cursor-pointer" style="cursor: pointer; border: 2px solid #e2e8f0; border-radius: 12px;"><input type="checkbox" name="aktivitas[]" value="kuis" class="d-none" <?= $p['ada_kuis'] ? 'checked disabled' : '' ?>><i class="bi bi-patch-question fs-1 text-danger mb-2"></i><h6 class="fw-bold">Kuis</h6><?php if ($p['ada_kuis']): ?><span class="badge bg-success mt-2">Aktif</span><?php endif; ?></label></div>
-                            <div class="col-md-4"><label class="card p-3 text-center h-100 cursor-pointer" style="cursor: pointer; border: 2px solid #e2e8f0; border-radius: 12px;"><input type="checkbox" name="aktivitas[]" value="forum" class="d-none" <?= $p['ada_forum'] ? 'checked disabled' : '' ?>><i class="bi bi-chat-dots fs-1 text-info mb-2"></i><h6 class="fw-bold">Forum</h6><?php if ($p['ada_forum']): ?><span class="badge bg-success mt-2">Aktif</span><?php endif; ?></label></div>
+                            <!-- Kartu Materi -->
+                            <div class="col-md-4">
+                                <div class="activity-card <?= $p['ada_materi'] ? 'disabled' : '' ?>" onclick="toggleAktivitas(this, 'cb_materi_<?= $p['id'] ?>')">
+                                    <i class="bi bi-file-earmark-text fs-1 text-primary mb-2"></i>
+                                    <h6 class="fw-bold text-dark mb-1">Materi</h6>
+                                    <?php if ($p['ada_materi']): ?><span class="badge bg-success mt-2">Aktif</span><?php endif; ?>
+                                </div>
+                                <input type="checkbox" name="aktivitas[]" value="materi" id="cb_materi_<?= $p['id'] ?>" class="d-none" <?= $p['ada_materi'] ? 'checked disabled' : '' ?>>
+                            </div>
+
+                            <!-- Kartu Tugas -->
+                            <div class="col-md-4">
+                                <div class="activity-card <?= $p['ada_tugas'] ? 'disabled' : '' ?>" onclick="toggleAktivitas(this, 'cb_tugas_<?= $p['id'] ?>')">
+                                    <i class="bi bi-clipboard-check fs-1 text-success mb-2"></i>
+                                    <h6 class="fw-bold text-dark mb-1">Tugas</h6>
+                                    <?php if ($p['ada_tugas']): ?><span class="badge bg-success mt-2">Aktif</span><?php endif; ?>
+                                </div>
+                                <input type="checkbox" name="aktivitas[]" value="tugas" id="cb_tugas_<?= $p['id'] ?>" class="d-none" <?= $p['ada_tugas'] ? 'checked disabled' : '' ?>>
+                            </div>
+
+                            <!-- Kartu Daftar Hadir -->
+                            <div class="col-md-4">
+                                <div class="activity-card <?= $p['ada_absensi'] ? 'disabled' : '' ?>" onclick="toggleAktivitas(this, 'cb_absensi_<?= $p['id'] ?>')">
+                                    <i class="bi bi-calendar-check fs-1 text-warning mb-2"></i>
+                                    <h6 class="fw-bold text-dark mb-1">Daftar Hadir</h6>
+                                    <?php if ($p['ada_absensi']): ?><span class="badge bg-success mt-2">Aktif</span><?php endif; ?>
+                                </div>
+                                <input type="checkbox" name="aktivitas[]" value="absensi" id="cb_absensi_<?= $p['id'] ?>" class="d-none" <?= $p['ada_absensi'] ? 'checked disabled' : '' ?>>
+                            </div>
+
+                            <!-- Kartu Kuis -->
+                            <div class="col-md-4">
+                                <div class="activity-card <?= $p['ada_kuis'] ? 'disabled' : '' ?>" onclick="toggleAktivitas(this, 'cb_kuis_<?= $p['id'] ?>')">
+                                    <i class="bi bi-patch-question fs-1 text-danger mb-2"></i>
+                                    <h6 class="fw-bold text-dark mb-1">Kuis</h6>
+                                    <?php if ($p['ada_kuis']): ?><span class="badge bg-success mt-2">Aktif</span><?php endif; ?>
+                                </div>
+                                <input type="checkbox" name="aktivitas[]" value="kuis" id="cb_kuis_<?= $p['id'] ?>" class="d-none" <?= $p['ada_kuis'] ? 'checked disabled' : '' ?>>
+                            </div>
+
+                            <!-- Kartu Forum -->
+                            <div class="col-md-4">
+                                <div class="activity-card <?= $p['ada_forum'] ? 'disabled' : '' ?>" onclick="toggleAktivitas(this, 'cb_forum_<?= $p['id'] ?>')">
+                                    <i class="bi bi-chat-dots fs-1 text-info mb-2"></i>
+                                    <h6 class="fw-bold text-dark mb-1">Forum</h6>
+                                    <?php if ($p['ada_forum']): ?><span class="badge bg-success mt-2">Aktif</span><?php endif; ?>
+                                </div>
+                                <input type="checkbox" name="aktivitas[]" value="forum" id="cb_forum_<?= $p['id'] ?>" class="d-none" <?= $p['ada_forum'] ? 'checked disabled' : '' ?>>
+                            </div>
                         </div>
-                        <div class="alert alert-info py-2 small mt-4"><i class="bi bi-info-circle"></i> Centang aktivitas yang ingin diaktifkan.</div>
+                        
+                        <div class="alert alert-info py-2 small mt-4"><i class="bi bi-info-circle"></i> Klik kartu untuk memilih aktivitas. Klik "Simpan" untuk mengaktifkan.</div>
                         <button type="submit" class="btn btn-primary w-100 fw-bold py-2">Simpan Aktivitas</button>
                     </form>
                 </div>
             </div>
         </div>
     </div>
-    
+
     <!-- Modal Upload Materi, Tugas, Absen (Sama seperti sebelumnya) -->
     <div class="modal fade" id="modalUploadMateri<?= $p['id'] ?>" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow-lg" style="border-radius: 20px;"><form action="proses_upload_materi.php" method="POST" enctype="multipart/form-data"><div class="modal-body"><input type="hidden" name="mapel_id" value="<?= $mapel['mapel_id'] ?>"><input type="hidden" name="kelas_id" value="<?= $kelas_id ?>"><input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>"><div class="mb-3"><label class="form-label small fw-bold">Judul Materi</label><input type="text" name="judul" class="form-control" required></div><div class="mb-3"><label class="form-label small fw-bold">Deskripsi</label><textarea name="deskripsi" class="form-control" rows="2"></textarea></div><div class="mb-3"><label class="form-label small fw-bold">File</label><input type="file" name="file_materi[]" class="form-control" multiple required></div></div><div class="modal-footer border-0 pt-0"><button type="submit" class="btn btn-primary">Upload Semua</button></div></form></div></div></div>
 
@@ -316,17 +345,20 @@ include __DIR__ . '/../includes/header.php';
 
 <!-- SCRIPT JAVASCRIPT UNTUK KLIK KARTU -->
 <script>
-function toggleAktivitas(element, tipe) {
-    const parent = element.closest('.col-md-4');
-    const checkbox = parent.querySelector('input[type="checkbox"]');
+function toggleAktivitas(element, checkboxId) {
+    const checkbox = document.getElementById(checkboxId);
+    
+    // Jika checkbox disabled (sudah aktif sebelumnya), jangan lakukan apa-apa
     if (checkbox.disabled) return;
+
+    // Toggle status checked
     checkbox.checked = !checkbox.checked;
+
+    // Toggle class 'selected' untuk efek visual
     if (checkbox.checked) {
-        element.style.borderColor = '#2563eb';
-        element.style.background = '#eff6ff';
+        element.classList.add('selected');
     } else {
-        element.style.borderColor = '#e2e8f0';
-        element.style.background = '#fff';
+        element.classList.remove('selected');
     }
 }
 </script>

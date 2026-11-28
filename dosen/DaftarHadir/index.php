@@ -454,133 +454,136 @@ include __DIR__ . '/../../includes/header.php';
                             </div>
                         </div>
 
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th class="ps-4">No</th>
-                                        <th>Taruna</th>
-                                        <th>NPM / Jurusan</th>
-                                        <th class="text-center">Hadir</th>
-                                        <th class="text-center">Izin</th>
-                                        <th class="text-center">Sakit</th>
-                                        <th class="text-center">Alpha</th>
-                                        <th class="text-center">Persentase</th>
-                                        <th class="text-end pe-4">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php if (!empty($taruna_rekap)): ?>
-                                        <?php $no = 1; foreach ($taruna_rekap as $tr): ?>
-                                            <tr>
-                                                <td class="ps-4 fw-bold text-muted"><?= $no++ ?></td>
-                                                <td>
-                                                    <div class="fw-bold text-dark"><?= e($tr['nama_lengkap']) ?></div>
-                                                </td>
-                                                <td>
-                                                    <span class="badge bg-light text-dark border"><?= e($tr['nit']) ?></span>
-                                                    <small class="text-muted ms-1"><?= e($tr['jurusan']) ?></small>
-                                                </td>
-                                                <td class="text-center"><span class="badge bg-success-subtle text-success fw-bold px-2 py-1"><?= $tr['hadir'] ?></span></td>
-                                                <td class="text-center"><span class="badge bg-warning-subtle text-warning-emphasis fw-bold px-2 py-1"><?= $tr['izin'] ?></span></td>
-                                                <td class="text-center"><span class="badge bg-info-subtle text-info-emphasis fw-bold px-2 py-1"><?= $tr['sakit'] ?></span></td>
-                                                <td class="text-center"><span class="badge bg-danger-subtle text-danger fw-bold px-2 py-1"><?= $tr['alpha'] ?></span></td>
-                                                <td class="text-center">
-                                                    <div class="d-flex align-items-center justify-content-center gap-2">
-                                                        <div class="progress flex-grow-1" style="height: 6px; width: 60px;">
-                                                            <div class="progress-bar <?= $tr['persen'] >= 75 ? 'bg-success' : ($tr['persen'] >= 50 ? 'bg-warning' : 'bg-danger') ?>" style="width: <?= $tr['persen'] ?>%"></div>
-                                                        </div>
-                                                        <span class="fw-bold small"><?= $tr['persen'] ?>%</span>
+                        <div class="p-3">
+                            <?php if (!empty($taruna_rekap)): ?>
+                                <div class="row g-3">
+                                    <?php foreach ($taruna_rekap as $tr): ?>
+                                        <div class="col-md-6 col-xl-4">
+                                            <div class="card-modern h-100 p-3">
+                                                <!-- Header Card: Nama & NPM -->
+                                                <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                                                    <div>
+                                                        <h6 class="fw-bold mb-0 text-dark"><?= e($tr['nama_lengkap']) ?></h6>
+                                                        <small class="text-muted"><?= e($tr['nit']) ?> • <?= e($tr['jurusan']) ?></small>
                                                     </div>
-                                                </td>
-                                                <td class="text-end pe-4">
-                                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalDetailTaruna<?= $tr['taruna_id'] ?>">
-                                                        <i class="bi bi-list-check me-1"></i> Rincian & Edit
-                                                    </button>
-                                                </td>
-                                            </tr>
+                                                    <div class="badge <?= $tr['persen'] >= 75 ? 'bg-success' : ($tr['persen'] >= 50 ? 'bg-warning text-dark' : 'bg-danger') ?> fs-6">
+                                                        <?= $tr['persen'] ?>%
+                                                    </div>
+                                                </div>
 
-                                            <!-- MODAL RINCIAN & EDIT ABSENSI PER TARUNA -->
-                                            <div class="modal fade" id="modalDetailTaruna<?= $tr['taruna_id'] ?>" tabindex="-1">
-                                                <div class="modal-dialog modal-dialog-centered modal-lg">
-                                                    <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
-                                                        <div class="modal-header border-bottom">
-                                                            <div>
-                                                                <h5 class="modal-title fw-bold mb-0">Rincian Presensi: <?= e($tr['nama_lengkap']) ?></h5>
-                                                                <small class="text-muted">NPM: <?= e($tr['nit']) ?> • Jurusan: <?= e($tr['jurusan']) ?></small>
-                                                            </div>
-                                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                <!-- Rincian Angka -->
+                                                <div class="row text-center g-2 mb-3">
+                                                    <div class="col-3">
+                                                        <div class="bg-success bg-opacity-10 p-2 rounded">
+                                                            <div class="fw-bold text-success fs-5"><?= $tr['hadir'] ?></div>
+                                                            <small class="text-muted" style="font-size:0.7rem;">Hadir</small>
                                                         </div>
-                                                        <div class="modal-body p-4">
-                                                            <div class="table-responsive">
-                                                                <table class="table table-bordered table-sm align-middle">
-                                                                    <thead class="table-light">
-                                                                        <tr>
-                                                                            <th>Pertemuan</th>
-                                                                            <th>Tanggal</th>
-                                                                            <th class="text-center">Status Saat Ini</th>
-                                                                            <th class="text-center">Waktu Absen</th>
-                                                                            <th class="text-center">Ubah Status</th>
-                                                                        </tr>
-                                                                    </thead>
-                                                                    <tbody>
-                                                                        <?php foreach ($pertemuan_kelas as $ptm): 
-                                                                            $p_id = $ptm['id'];
-                                                                            $det = $tr['detail'][$p_id] ?? ['status' => 'Belum', 'waktu' => null];
-                                                                        ?>
-                                                                            <tr>
-                                                                                <td class="fw-bold"><?= e($ptm['nama_pertemuan']) ?></td>
-                                                                                <td><?= date('d M Y', strtotime($ptm['tanggal'])) ?></td>
-                                                                                <td class="text-center">
-                                                                                    <span class="badge <?= $det['status'] === 'Hadir' ? 'bg-success' : ($det['status'] === 'Izin' ? 'bg-warning text-dark' : ($det['status'] === 'Sakit' ? 'bg-info text-dark' : ($det['status'] === 'Alpha' ? 'bg-danger' : 'bg-secondary'))) ?>">
-                                                                                        <?= e($det['status']) ?>
-                                                                                    </span>
-                                                                                </td>
-                                                                                <td class="text-center small text-muted">
-                                                                                    <?= $det['waktu'] ? date('H:i', strtotime($det['waktu'])) : '-' ?>
-                                                                                </td>
-                                                                                <td class="text-center">
-                                                                                    <form action="<?= baseUrl() ?>/dosen/proses_ubah_absensi_taruna.php" method="POST" class="d-inline-flex gap-1 align-items-center">
-                                                                                        <input type="hidden" name="pertemuan_id" value="<?= $p_id ?>">
-                                                                                        <input type="hidden" name="taruna_id" value="<?= $tr['taruna_id'] ?>">
-                                                                                        <input type="hidden" name="kelas_id" value="<?= $selected_kelas_id ?>">
-                                                                                        <input type="hidden" name="redirect" value="daftar_hadir">
-                                                                                        
-                                                                                        <select name="status" class="form-select form-select-sm" style="width: auto;">
-                                                                                            <option value="Hadir" <?= $det['status'] === 'Hadir' ? 'selected' : '' ?>>Hadir</option>
-                                                                                            <option value="Izin" <?= $det['status'] === 'Izin' ? 'selected' : '' ?>>Izin</option>
-                                                                                            <option value="Sakit" <?= $det['status'] === 'Sakit' ? 'selected' : '' ?>>Sakit</option>
-                                                                                            <option value="Alpha" <?= $det['status'] === 'Alpha' ? 'selected' : '' ?>>Alpha</option>
-                                                                                        </select>
-                                                                                        <button type="submit" class="btn btn-sm btn-primary py-0 px-2" title="Simpan perubahan status">
-                                                                                            <i class="bi bi-check-lg"></i>
-                                                                                        </button>
-                                                                                    </form>
-                                                                                </td>
-                                                                            </tr>
-                                                                        <?php endforeach; ?>
-                                                                    </tbody>
-                                                                </table>
-                                                            </div>
+                                                    </div>
+                                                    <div class="col-3">
+                                                        <div class="bg-warning bg-opacity-10 p-2 rounded">
+                                                            <div class="fw-bold text-warning fs-5"><?= $tr['izin'] ?></div>
+                                                            <small class="text-muted" style="font-size:0.7rem;">Izin</small>
                                                         </div>
-                                                        <div class="modal-footer border-top">
-                                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                                                    </div>
+                                                    <div class="col-3">
+                                                        <div class="bg-info bg-opacity-10 p-2 rounded">
+                                                            <div class="fw-bold text-info fs-5"><?= $tr['sakit'] ?></div>
+                                                            <small class="text-muted" style="font-size:0.7rem;">Sakit</small>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-3">
+                                                        <div class="bg-danger bg-opacity-10 p-2 rounded">
+                                                            <div class="fw-bold text-danger fs-5"><?= $tr['alpha'] ?></div>
+                                                            <small class="text-muted" style="font-size:0.7rem;">Alpha</small>
                                                         </div>
                                                     </div>
                                                 </div>
-                                            </div>
 
-                                        <?php endforeach; ?>
-                                    <?php else: ?>
-                                        <tr>
-                                            <td colspan="9" class="text-center py-5 text-muted">
-                                                <i class="bi bi-people fs-1 opacity-50 d-block mb-2"></i>
-                                                Belum ada data taruna terdaftar di kelas ini.
-                                            </td>
-                                        </tr>
-                                    <?php endif; ?>
-                                </tbody>
-                            </table>
+                                                <!-- Tombol Aksi -->
+                                                <button type="button" class="btn btn-outline-primary w-100 fw-bold" data-bs-toggle="modal" data-bs-target="#modalDetailTaruna<?= $tr['taruna_id'] ?>">
+                                                    <i class="bi bi-list-check me-1"></i> Rincian & Edit Absensi
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <!-- MODAL RINCIAN & EDIT ABSENSI PER TARUNA -->
+                                        <div class="modal fade" id="modalDetailTaruna<?= $tr['taruna_id'] ?>" tabindex="-1">
+                                            <div class="modal-dialog modal-dialog-centered modal-lg">
+                                                <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+                                                    <div class="modal-header border-bottom">
+                                                        <div>
+                                                            <h5 class="modal-title fw-bold mb-0">Rincian Presensi: <?= e($tr['nama_lengkap']) ?></h5>
+                                                            <small class="text-muted">NPM: <?= e($tr['nit']) ?> • Jurusan: <?= e($tr['jurusan']) ?></small>
+                                                        </div>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body p-4">
+                                                        <div class="table-responsive">
+                                                            <table class="table table-bordered table-sm align-middle">
+                                                                <thead class="table-light">
+                                                                    <tr>
+                                                                        <th>Pertemuan</th>
+                                                                        <th>Tanggal</th>
+                                                                        <th class="text-center">Status Saat Ini</th>
+                                                                        <th class="text-center">Waktu Absen</th>
+                                                                        <th class="text-center">Ubah Status</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    <?php foreach ($pertemuan_kelas as $ptm): 
+                                                                        $p_id = $ptm['id'];
+                                                                        $det = $tr['detail'][$p_id] ?? ['status' => 'Belum', 'waktu' => null];
+                                                                    ?>
+                                                                        <tr>
+                                                                            <td class="fw-bold"><?= e($ptm['nama_pertemuan']) ?></td>
+                                                                            <td><?= date('d M Y', strtotime($ptm['tanggal'])) ?></td>
+                                                                            <td class="text-center">
+                                                                                <span class="badge <?= $det['status'] === 'Hadir' ? 'bg-success' : ($det['status'] === 'Izin' ? 'bg-warning text-dark' : ($det['status'] === 'Sakit' ? 'bg-info text-dark' : ($det['status'] === 'Alpha' ? 'bg-danger' : 'bg-secondary'))) ?>">
+                                                                                    <?= e($det['status']) ?>
+                                                                                </span>
+                                                                            </td>
+                                                                            <td class="text-center small text-muted">
+                                                                                <?= $det['waktu'] ? date('H:i', strtotime($det['waktu'])) : '-' ?>
+                                                                            </td>
+                                                                            <td class="text-center">
+                                                                                <form action="<?= baseUrl() ?>/dosen/proses_ubah_absensi_taruna.php" method="POST" class="d-inline-flex gap-1 align-items-center">
+                                                                                    <input type="hidden" name="pertemuan_id" value="<?= $p_id ?>">
+                                                                                    <input type="hidden" name="taruna_id" value="<?= $tr['taruna_id'] ?>">
+                                                                                    <input type="hidden" name="kelas_id" value="<?= $selected_kelas_id ?>">
+                                                                                    <input type="hidden" name="redirect" value="daftar_hadir">
+                                                                                    
+                                                                                    <select name="status" class="form-select form-select-sm" style="width: auto;">
+                                                                                        <option value="Hadir" <?= $det['status'] === 'Hadir' ? 'selected' : '' ?>>Hadir</option>
+                                                                                        <option value="Izin" <?= $det['status'] === 'Izin' ? 'selected' : '' ?>>Izin</option>
+                                                                                        <option value="Sakit" <?= $det['status'] === 'Sakit' ? 'selected' : '' ?>>Sakit</option>
+                                                                                        <option value="Alpha" <?= $det['status'] === 'Alpha' ? 'selected' : '' ?>>Alpha</option>
+                                                                                    </select>
+                                                                                    <button type="submit" class="btn btn-sm btn-primary py-0 px-2" title="Simpan perubahan status">
+                                                                                        <i class="bi bi-check-lg"></i>
+                                                                                    </button>
+                                                                                </form>
+                                                                            </td>
+                                                                        </tr>
+                                                                    <?php endforeach; ?>
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer border-top">
+                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php else: ?>
+                                <div class="text-center py-5 text-muted">
+                                    <i class="bi bi-people fs-1 opacity-50 d-block mb-2"></i>
+                                    Belum ada data taruna terdaftar di kelas ini.
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -592,4 +595,3 @@ include __DIR__ . '/../../includes/header.php';
 </div>
 
 <?php include __DIR__ . '/../../includes/footer.php'; ?>
-
