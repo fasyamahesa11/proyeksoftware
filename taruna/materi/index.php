@@ -27,7 +27,7 @@ mysqli_stmt_bind_param($stmt, "s", $jurusan_taruna);
 mysqli_stmt_execute($stmt);
 $result = mysqli_stmt_get_result($stmt);
 
-$page_title = 'Materi Saya'; $menu_active = 'materi';
+$page_title = 'Materi'; $menu_active = 'materi';
 $branding = require __DIR__ . '/../../config/branding.php';
 include __DIR__ . '/../../includes/header.php';
 ?>

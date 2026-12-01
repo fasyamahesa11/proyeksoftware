@@ -51,7 +51,7 @@ mysqli_stmt_bind_param($stmt, "i", $ta_id);
 mysqli_stmt_execute($stmt);
 $result_forum = mysqli_stmt_get_result($stmt);
 
-$page_title = 'Asesmen & Forum'; $menu_active = 'kuis';
+$page_title = 'Asesmen'; $menu_active = 'kuis';
 $branding = require __DIR__ . '/../../config/branding.php';
 include __DIR__ . '/../../includes/header.php';
 ?>
@@ -62,14 +62,14 @@ include __DIR__ . '/../../includes/header.php';
         <main class="app-content">
             
             <div class="page-header animate-in mb-4">
-                <h1>Asesmen & Forum</h1>
+                <h1>Kuis dan Forum Diskusi</h1>
                 <p>Daftar asesmen (kuis) dan forum diskusi dari semua mata pelajaran Anda.</p>
             </div>
 
             <!-- SECTION 1: ASESMEN (KUIS) -->
             <div class="mb-5 animate-in animate-delay-1">
                 <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
-                    <i class="bi bi-patch-question text-primary"></i> Asesmen (Kuis)
+                    <i class="bi bi-patch-question text-primary"></i> Latihan & Kuis
                 </h5>
                 
                 <div class="row g-3">

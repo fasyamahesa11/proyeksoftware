@@ -26,7 +26,7 @@ mysqli_stmt_bind_param($stmt, "s", $jurusan_taruna);
 mysqli_stmt_execute($stmt);
 $result = mysqli_stmt_get_result($stmt);
 
-$page_title = 'Tugas Saya'; $menu_active = 'tugas';
+$page_title = 'Tugas'; $menu_active = 'tugas';
 $branding = require __DIR__ . '/../../config/branding.php';
 include __DIR__ . '/../../includes/header.php';
 ?>
