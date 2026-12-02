@@ -71,45 +71,6 @@ include __DIR__ . '/../includes/header.php';
     .deadline-badge.urgent { background: #fee2e2; color: #dc2626; }
     .deadline-badge.normal { background: #f1f5f9; color: #475569; }
     .score-badge { background: linear-gradient(135deg, #2563eb, #60a5fa); color: #fff; font-size: 1rem; font-weight: 800; padding: 8px 16px; border-radius: 10px; box-shadow: 0 4px 10px -2px rgba(37, 99, 235, 0.3); }
-    
-    /* STYLE UNTUK EMBED PDF */
-    .pdf-viewer-container {
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        overflow: hidden;
-        margin-top: 16px;
-        background: #f8fafc;
-    }
-    .pdf-viewer-header {
-        background: #fff;
-        padding: 12px 16px;
-        border-bottom: 1px solid #e2e8f0;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-weight: 600;
-        font-size: 0.9rem;
-    }
-    .pdf-viewer-container iframe {
-        width: 100%;
-        height: 500px;
-        border: none;
-        display: block;
-    }
-    @media (max-width: 768px) {
-        .pdf-viewer-container iframe { height: 350px; }
-    }
-    /* ==========================================
-    DETEKSI MOBILE UNTUK PDF VIEWER
-    ========================================== */
-    .pdf-desktop-view { display: block; }
-    .pdf-mobile-view { display: none; }
-
-    @media (max-width: 768px) {
-        /* Jika layar HP (lebar < 768px) */
-        .pdf-desktop-view { display: none; }
-        .pdf-mobile-view { display: block; }
-    }
 </style>
 
 <div class="app-wrapper">
@@ -188,28 +149,45 @@ include __DIR__ . '/../includes/header.php';
                             <div id="collapsePertemuan<?= $p['id'] ?>" class="accordion-collapse collapse <?= $no == 1 ? 'show' : '' ?>" data-bs-parent="#accordionTaruna">
                                 <div class="accordion-body">
                                     
-                                    <!-- DESKRIPSI PENGENALAN MATERI -->
-                                    <?php if (!empty($p['deskripsi'])): ?>
-                                        <div class="alert alert-primary bg-primary bg-opacity-10 border-0 mb-4" style="border-left: 4px solid #2563eb !important;">
-                                            <div class="d-flex gap-2">
-                                                <i class="bi bi-info-circle-fill text-primary fs-5"></i>
+                                    <?php if (!empty($p['url_aktivitas'])): ?>
+                                        <div class="alert alert-success bg-success bg-opacity-10 border-0 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2" style="border-left: 4px solid #16a34a !important;">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <i class="bi bi-link-45deg text-success fs-4"></i>
                                                 <div>
-                                                    <h6 class="fw-bold mb-1 text-primary">Deskripsi Materi</h6>
-                                                    <p class="mb-0 small text-dark"><?= nl2br(e($p['deskripsi'])) ?></p>
+                                                    <h6 class="fw-bold mb-0 text-success">URL Aktivitas / Link Referensi</h6>
+                                                    <small class="text-muted text-break"><?= e($p['url_aktivitas']) ?></small>
                                                 </div>
                                             </div>
+                                            <a href="<?= e($p['url_aktivitas']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success fw-bold flex-shrink-0">
+                                                <i class="bi bi-box-arrow-up-right me-1"></i> Buka Link
+                                            </a>
                                         </div>
                                     <?php endif; ?>
 
                                     <?php 
-                                    // Cek aktivitas
+                                    // ==============================================================
+                                    // LOGIKA DETEKSI ABSENSI SEDERHANA
+                                    // Mengecek apakah dosen sudah mengaktifkan absensi (ada di kolom absensi_buka)
+                                    // ==============================================================
                                     $ada_absensi = false;
-                                    if ((isset($p['ada_absensi']) && $p['ada_absensi'] == 1) || !empty($p['absensi_buka'])) {
+                                    if (!empty($p['absensi_buka']) || !empty($p['absensi_tutup'])) {
                                         $ada_absensi = true;
                                     }
-                                    $q_abs_dosen = mysqli_query($koneksi, "SELECT id FROM absensi_dosen WHERE pertemuan_id = {$p['id']} LIMIT 1");
-                                    if (mysqli_num_rows($q_abs_dosen) > 0) {
+                                    
+                                    // Cek juga dari flag 'ada_absensi' di tabel pertemuan
+                                    if (isset($p['ada_absensi']) && $p['ada_absensi'] == 1) {
                                         $ada_absensi = true;
+                                    }
+                                    
+                                    // FIX: Cek dari tabel absensi_dosen — jika dosen sudah check-in untuk pertemuan ini
+                                    // Tab Daftar Hadir HARUS muncul meski toggle auto_buka tidak dicentang
+                                    if (!$ada_absensi) {
+                                        $q_dosen_hadir = mysqli_query($koneksi, 
+                                            "SELECT id FROM absensi_dosen WHERE pertemuan_id = {$p['id']} AND kelas_id = {$kelas_id} LIMIT 1"
+                                        );
+                                        if ($q_dosen_hadir && mysqli_num_rows($q_dosen_hadir) > 0) {
+                                            $ada_absensi = true;
+                                        }
                                     }
                                     ?>
                                     
@@ -229,20 +207,23 @@ include __DIR__ . '/../includes/header.php';
                                             <?php if ($p['ada_tugas']): ?>
                                                 <li class="nav-item"><button class="nav-link <?= !$p['ada_materi'] ? 'active' : '' ?>" data-bs-toggle="pill" data-bs-target="#tugas-<?= $p['id'] ?>">Tugas</button></li>
                                             <?php endif; ?>
+                                            
+                                            <!-- TAB DAFTAR HADIR -->
                                             <?php if ($ada_absensi): ?>
                                                 <li class="nav-item"><button class="nav-link <?= (!$p['ada_materi'] && !$p['ada_tugas']) ? 'active' : '' ?>" data-bs-toggle="pill" data-bs-target="#absensi-<?= $p['id'] ?>">Daftar Hadir</button></li>
                                             <?php endif; ?>
+                                            
                                             <?php if ($p['ada_kuis']): ?>
-                                                <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#kuis-<?= $p['id'] ?>">Asesmen</button></li>
+                                                <li class="nav-item"><button class="nav-link <?= (!$p['ada_materi'] && !$p['ada_tugas'] && !$ada_absensi) ? 'active' : '' ?>" data-bs-toggle="pill" data-bs-target="#kuis-<?= $p['id'] ?>">Asesmen</button></li>
                                             <?php endif; ?>
                                             <?php if ($p['ada_forum']): ?>
-                                                <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#forum-<?= $p['id'] ?>">Forum</button></li>
+                                                <li class="nav-item"><button class="nav-link <?= (!$p['ada_materi'] && !$p['ada_tugas'] && !$ada_absensi && !$p['ada_kuis']) ? 'active' : '' ?>" data-bs-toggle="pill" data-bs-target="#forum-<?= $p['id'] ?>">Forum</button></li>
                                             <?php endif; ?>
                                         </ul>
 
                                         <div class="tab-content">
                                             
-                                            <!-- TAB MATERI (DENGAN EMBED PDF) -->
+                                            <!-- TAB MATERI -->
                                             <?php if ($p['ada_materi']): ?>
                                             <div class="tab-pane fade show active" id="materi-<?= $p['id'] ?>">
                                                 <h6 class="fw-bold mb-3 text-dark d-flex align-items-center gap-2"><i class="bi bi-folder2-open text-primary"></i> Materi Pembelajaran</h6>
@@ -262,43 +243,19 @@ include __DIR__ . '/../includes/header.php';
                                                                     <small class="text-muted"><?= e($m['deskripsi'] ?: 'Tidak ada deskripsi') ?></small>
                                                                 </div>
                                                             </div>
-                                                            <a href="<?= baseUrl() ?>/uploads/materi/<?= e($m['file_path']) ?>" target="_blank" class="btn btn-sm btn-outline-primary flex-shrink-0">
-                                                                <i class="bi bi-download me-1"></i> Download
-                                                            </a>
+                                                            <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+                                                                <a href="<?= baseUrl() ?>/uploads/materi/<?= e($m['file_path']) ?>" target="_blank" class="btn btn-sm btn-outline-primary">
+                                                                    <i class="bi bi-download me-1"></i> Download
+                                                                </a>
+                                                                <?php if (!empty($m['url_lampiran'])): ?>
+                                                                    <a href="<?= e($m['url_lampiran']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success">
+                                                                        <i class="bi bi-link-45deg me-1"></i> Link Referensi
+                                                                    </a>
+                                                                <?php endif; ?>
+                                                            </div>
                                                         </div>
-
-                                                        <!-- EMBED PDF VIEWER (Dengan Deteksi Mobile) -->
-                                                        <?php if ($ext === 'pdf'): ?>
-                                                            <div class="pdf-viewer-container">
-                                                                <div class="pdf-viewer-header">
-                                                                    <span><i class="bi bi-file-earmark-pdf text-danger me-2"></i> Pratinjau PDF</span>
-                                                                    <small class="text-muted"><?= e($m['judul']) ?></small>
-                                                                </div>
-                                                                
-                                                                <!-- Tampilan Desktop: Iframe PDF -->
-                                                                <div class="pdf-desktop-view">
-                                                                    <iframe src="<?= baseUrl() ?>/uploads/materi/<?= e($m['file_path']) ?>#toolbar=1&navpanes=0&scrollbar=1" type="application/pdf"></iframe>
-                                                                </div>
-                                                                
-                                                                <!-- Tampilan Mobile: Tombol Buka PDF -->
-                                                                <div class="pdf-mobile-view">
-                                                                    <div class="text-center p-4 bg-light">
-                                                                        <i class="bi bi-file-earmark-pdf text-danger" style="font-size: 3rem;"></i>
-                                                                        <h6 class="fw-bold mt-2 mb-1"><?= e($m['judul']) ?></h6>
-                                                                        <p class="small text-muted mb-3">Pratinjau PDF tidak tersedia di perangkat mobile. Silakan buka di tab baru.</p>
-                                                                        <a href="<?= baseUrl() ?>/uploads/materi/<?= e($m['file_path']) ?>" target="_blank" class="btn btn-primary btn-sm fw-bold">
-                                                                            <i class="bi bi-box-arrow-up-right"></i> Buka PDF di Tab Baru
-                                                                        </a>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        <?php else: ?>
-                                                            <div class="alert alert-light border small py-2 mb-0 mt-3">
-                                                                <i class="bi bi-info-circle me-1"></i> Pratinjau hanya tersedia untuk file PDF. Silakan klik tombol "Download" untuk membuka file <?= strtoupper($ext) ?>.
-                                                            </div>
-                                                        <?php endif; ?>
+                                                        <a href="<?= baseUrl() ?>/uploads/materi/<?= e($m['file_path']) ?>" target="_blank" class="btn btn-sm btn-outline-primary flex-shrink-0"><i class="bi bi-download me-1"></i> Download</a>
                                                     </div>
-
                                                 <?php endwhile; else: echo "<div class='alert alert-light border small py-2 mb-4'><i class='bi bi-info-circle me-1'></i> Belum ada materi.</div>"; endif; ?>
                                             </div>
                                             <?php endif; ?>
@@ -320,6 +277,21 @@ include __DIR__ . '/../includes/header.php';
                                                             <span class="deadline-badge <?= $is_terlambat ? 'normal' : 'urgent' ?>"><i class="bi bi-clock"></i> <?= date('d M Y, H:i', strtotime($t['deadline'])) ?></span>
                                                         </div>
                                                         <p class="small text-muted mb-3"><?= e($t['instruksi']) ?></p>
+                                                        
+                                                        <?php if (!empty($t['file_lampiran']) || !empty($t['url_lampiran'])): ?>
+                                                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                                                <?php if (!empty($t['file_lampiran'])): ?>
+                                                                    <a href="<?= baseUrl() ?>/uploads/tugas/<?= e($t['file_lampiran']) ?>" target="_blank" class="btn btn-sm btn-outline-primary">
+                                                                        <i class="bi bi-paperclip me-1"></i> Unduh Lampiran
+                                                                    </a>
+                                                                <?php endif; ?>
+                                                                <?php if (!empty($t['url_lampiran'])): ?>
+                                                                    <a href="<?= e($t['url_lampiran']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success">
+                                                                        <i class="bi bi-link-45deg me-1"></i> Link Referensi
+                                                                    </a>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                        <?php endif; ?>
                                                         
                                                         <?php if ($kumpul): ?>
                                                             <div class="p-3 rounded-3" style="background: #f0fdf4; border: 1px solid #bbf7d0;">
@@ -350,9 +322,9 @@ include __DIR__ . '/../includes/header.php';
                                             </div>
                                             <?php endif; ?>
 
-                                            <!-- TAB ABSENSI -->
+                                            <!-- TAB DAFTAR HADIR -->
                                             <?php if ($ada_absensi): ?>
-                                            <div class="tab-pane fade" id="absensi-<?= $p['id'] ?>">
+                                            <div class="tab-pane fade <?= (!$p['ada_materi'] && !$p['ada_tugas']) ? 'show active' : '' ?>" id="absensi-<?= $p['id'] ?>">
                                                 <?php 
                                                 $q_absen = mysqli_query($koneksi, "SELECT status FROM absensi WHERE pertemuan_id = {$p['id']} AND taruna_id = $taruna_id");
                                                 $sudah_absen = mysqli_fetch_assoc($q_absen);
@@ -378,7 +350,7 @@ include __DIR__ . '/../includes/header.php';
 
                                             <!-- TAB KUIS -->
                                             <?php if ($p['ada_kuis']): ?>
-                                            <div class="tab-pane fade" id="kuis-<?= $p['id'] ?>">
+                                            <div class="tab-pane fade <?= (!$p['ada_materi'] && !$p['ada_tugas'] && !$ada_absensi) ? 'show active' : '' ?>" id="kuis-<?= $p['id'] ?>">
                                                 <h6 class="fw-bold mb-3 border-bottom pb-2 text-primary"><i class="bi bi-patch-question"></i> Asesmen</h6>
                                                 <?php 
                                                 $q_kuis = mysqli_query($koneksi, "SELECT k.*, (SELECT skor FROM kuis_jawaban kj WHERE kj.kuis_id = k.id AND kj.taruna_id = $taruna_id) AS skor_taruna FROM kuis k WHERE k.pertemuan_id = {$p['id']} AND k.kelas_id = {$kelas_id}");
@@ -401,7 +373,7 @@ include __DIR__ . '/../includes/header.php';
 
                                             <!-- TAB FORUM -->
                                             <?php if ($p['ada_forum']): ?>
-                                            <div class="tab-pane fade" id="forum-<?= $p['id'] ?>">
+                                            <div class="tab-pane fade <?= (!$p['ada_materi'] && !$p['ada_tugas'] && !$ada_absensi && !$p['ada_kuis']) ? 'show active' : '' ?>" id="forum-<?= $p['id'] ?>">
                                                 <div class="d-flex justify-content-between mb-3 border-bottom pb-2">
                                                     <h6 class="fw-bold mb-0 text-primary"><i class="bi bi-chat-dots"></i> Forum Diskusi</h6>
                                                     <a href="buat_forum.php?kelas_id=<?= $kelas_id ?>&pertemuan_id=<?= $p['id'] ?>" class="btn btn-sm btn-outline-primary">+ Topik Baru</a>

@@ -9,6 +9,12 @@ $kelas_id     = (int)$_POST['kelas_id'];
 $pertemuan_id = (int)$_POST['pertemuan_id'];
 $judul_utama  = trim($_POST['judul']);
 $deskripsi    = trim($_POST['deskripsi']);
+$url_lampiran = trim($_POST['url_lampiran'] ?? '');
+
+if ($url_lampiran !== '' && !filter_var($url_lampiran, FILTER_VALIDATE_URL)) {
+    $_SESSION['error'] = "Format URL Referensi tidak valid.";
+    header("Location: kelas.php?kelas_id=$kelas_id"); exit;
+}
 
 if (!isset($_FILES['file_materi']) || empty($_FILES['file_materi']['name'][0])) {
     $_SESSION['error'] = "Pilih minimal satu file untuk diupload.";
@@ -21,7 +27,7 @@ $upload_dir = __DIR__ . '/../uploads/materi/';
 
 if (!is_dir($upload_dir)) mkdir($upload_dir, 0777, true);
 
-$allowed = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip'];
+$allowed = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xlsx', 'xls', 'csv', 'zip', 'rar', 'jpg', 'jpeg', 'png'];
 $berhasil = 0;
 $gagal = 0;
 
@@ -48,8 +54,8 @@ for ($i = 0; $i < count($file_names); $i++) {
             mysqli_query($koneksi, "INSERT INTO pengampu (dosen_id, mapel_id) VALUES ($dosen_id, $mapel_id)");
         }
                 
-        $stmt = mysqli_prepare($koneksi, "INSERT INTO materi (mapel_id, kelas_id, pertemuan_id, judul, deskripsi, file_path) VALUES (?, ?, ?, ?, ?, ?)");
-        mysqli_stmt_bind_param($stmt, "iiisss", $mapel_id, $kelas_id, $pertemuan_id, $judul_file, $deskripsi, $new_filename);
+        $stmt = mysqli_prepare($koneksi, "INSERT INTO materi (mapel_id, kelas_id, pertemuan_id, judul, deskripsi, file_path, url_lampiran) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        mysqli_stmt_bind_param($stmt, "iiissss", $mapel_id, $kelas_id, $pertemuan_id, $judul_file, $deskripsi, $new_filename, $url_lampiran);
         if (mysqli_stmt_execute($stmt)) {
             $berhasil++;
         } else {

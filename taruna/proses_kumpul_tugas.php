@@ -62,10 +62,10 @@ if (!isset($_FILES['file_jawaban']) || $_FILES['file_jawaban']['error'] !== UPLO
 $file_name = $_FILES['file_jawaban']['name'];
 $file_tmp  = $_FILES['file_jawaban']['tmp_name'];
 $ext       = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
-$allowed   = ['pdf', 'doc', 'docx', 'zip', 'rar'];
+$allowed = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xlsx', 'xls', 'csv', 'zip', 'rar', 'jpg', 'jpeg', 'png'];
 
 if (!in_array($ext, $allowed)) {
-    $_SESSION['error'] = "Format file tidak didukung. Gunakan PDF, DOCX, atau ZIP.";
+    $_SESSION['error'] = "Format file tidak didukung. Gunakan PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, CSV, JPG/PNG, ZIP, atau RAR.";
     header("Location: kelas.php?kelas_id=$kelas_id"); 
     exit;
 }

@@ -143,6 +143,33 @@ include __DIR__ . '/../includes/header.php';
                             <div id="collapsePertemuan<?= $p['id'] ?>" class="accordion-collapse collapse <?= $no == 1 ? 'show' : '' ?>" data-bs-parent="#accordionPertemuan">
                                 <div class="accordion-body bg-white p-4">
                                     
+                                    <?php if (!empty($p['deskripsi'])): ?>
+                                        <div class="alert alert-primary bg-primary bg-opacity-10 border-0 mb-3" style="border-left: 4px solid #2563eb !important;">
+                                            <div class="d-flex gap-2">
+                                                <i class="bi bi-info-circle-fill text-primary fs-5"></i>
+                                                <div>
+                                                    <h6 class="fw-bold mb-1 text-primary">Deskripsi Materi</h6>
+                                                    <p class="mb-0 small text-dark"><?= nl2br(e($p['deskripsi'])) ?></p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    <?php endif; ?>
+
+                                    <?php if (!empty($p['url_aktivitas'])): ?>
+                                        <div class="alert alert-success bg-success bg-opacity-10 border-0 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2" style="border-left: 4px solid #16a34a !important;">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <i class="bi bi-link-45deg text-success fs-4"></i>
+                                                <div>
+                                                    <h6 class="fw-bold mb-0 text-success">URL Aktivitas / Link Referensi</h6>
+                                                    <small class="text-muted text-break"><?= e($p['url_aktivitas']) ?></small>
+                                                </div>
+                                            </div>
+                                            <a href="<?= e($p['url_aktivitas']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success fw-bold flex-shrink-0">
+                                                <i class="bi bi-box-arrow-up-right me-1"></i> Buka Link
+                                            </a>
+                                        </div>
+                                    <?php endif; ?>
+
                                     <?php $ada_aktivitas = ($p['ada_materi'] || $p['ada_tugas'] || $p['ada_kuis'] || $p['ada_absensi'] || $p['ada_forum']); ?>
                                     
                                     <?php if (!$ada_aktivitas): ?>
@@ -163,10 +190,10 @@ include __DIR__ . '/../includes/header.php';
                                                 <li class="nav-item"><button class="nav-link <?= (!$p['ada_materi'] && !$p['ada_tugas']) ? 'active' : '' ?>" data-bs-toggle="pill" data-bs-target="#absensi-<?= $p['id'] ?>">Daftar Hadir</button></li>
                                             <?php endif; ?>
                                             <?php if ($p['ada_kuis']): ?>
-                                                <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#kuis-<?= $p['id'] ?>">Kuis</button></li>
+                                                <li class="nav-item"><button class="nav-link <?= (!$p['ada_materi'] && !$p['ada_tugas'] && !$p['ada_absensi']) ? 'active' : '' ?>" data-bs-toggle="pill" data-bs-target="#kuis-<?= $p['id'] ?>">Kuis</button></li>
                                             <?php endif; ?>
                                             <?php if ($p['ada_forum']): ?>
-                                                <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#forum-<?= $p['id'] ?>">Forum</button></li>
+                                                <li class="nav-item"><button class="nav-link <?= (!$p['ada_materi'] && !$p['ada_tugas'] && !$p['ada_absensi'] && !$p['ada_kuis']) ? 'active' : '' ?>" data-bs-toggle="pill" data-bs-target="#forum-<?= $p['id'] ?>">Forum</button></li>
                                             <?php endif; ?>
                                         </ul>
 
@@ -181,7 +208,7 @@ include __DIR__ . '/../includes/header.php';
                                                 <?php 
                                                 $q_mat = mysqli_query($koneksi, "SELECT * FROM materi WHERE pertemuan_id = {$p['id']} AND kelas_id = {$kelas_id} ORDER BY created_at DESC");
                                                 if (mysqli_num_rows($q_mat) > 0): while($m = mysqli_fetch_assoc($q_mat)): ?>
-                                                    <div class="content-card mb-2"><div class="d-flex align-items-center gap-3"><div class="content-icon materi"><i class="bi bi-file-earmark-pdf"></i></div><div><div class="fw-bold text-dark"><?= e($m['judul']) ?></div><small class="text-muted"><?= e($m['deskripsi']) ?></small></div></div><div class="d-flex gap-2"><a href="<?= baseUrl() ?>/uploads/materi/<?= e($m['file_path']) ?>" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i></a><a href="hapus_konten.php?tipe=materi&id=<?= $m['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Hapus?')"><i class="bi bi-trash"></i></a></div></div>
+                                                    <div class="content-card mb-2"><div class="d-flex align-items-center gap-3"><div class="content-icon materi"><i class="bi bi-file-earmark-pdf"></i></div><div><div class="fw-bold text-dark"><?= e($m['judul']) ?></div><small class="text-muted"><?= e($m['deskripsi']) ?></small></div></div><div class="d-flex gap-2"><?php if (!empty($m['url_lampiran'])): ?><a href="<?= e($m['url_lampiran']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success" title="Link Referensi"><i class="bi bi-link-45deg"></i></a><?php endif; ?><a href="<?= baseUrl() ?>/uploads/materi/<?= e($m['file_path']) ?>" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i></a><a href="hapus_konten.php?tipe=materi&id=<?= $m['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Hapus?')"><i class="bi bi-trash"></i></a></div></div>
                                                 <?php endwhile; else: echo "<div class='alert alert-light border small py-2 mb-0'>Belum ada materi.</div>"; endif; ?>
                                             </div>
                                             <?php endif; ?>
@@ -196,14 +223,14 @@ include __DIR__ . '/../includes/header.php';
                                                 mysqli_stmt_execute($qt); 
                                                 $res_t = mysqli_stmt_get_result($qt); 
                                                 if (mysqli_num_rows($res_t) > 0): while($t = mysqli_fetch_assoc($res_t)): ?>
-                                                    <div class="content-card mb-2"><div class="d-flex align-items-center gap-3"><div class="content-icon tugas"><i class="bi bi-clipboard-check"></i></div><div><div class="fw-bold text-dark"><?= e($t['judul']) ?></div><small class="text-danger fw-semibold"><i class="bi bi-clock me-1"></i> <?= date('d M Y, H:i', strtotime($t['deadline'])) ?></small></div></div><div class="d-flex gap-2"><a href="nilai_tugas.php?tugas_id=<?= $t['id'] ?>" class="btn btn-sm btn-outline-success"><i class="bi bi-people"></i></a><a href="hapus_konten.php?tipe=tugas&id=<?= $t['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Hapus?')"><i class="bi bi-trash"></i></a></div></div>
+                                                    <div class="content-card mb-2"><div class="d-flex align-items-center gap-3"><div class="content-icon tugas"><i class="bi bi-clipboard-check"></i></div><div><div class="fw-bold text-dark"><?= e($t['judul']) ?></div><small class="text-danger fw-semibold"><i class="bi bi-clock me-1"></i> <?= date('d M Y, H:i', strtotime($t['deadline'])) ?></small></div></div><div class="d-flex gap-2"><?php if (!empty($t['url_lampiran'])): ?><a href="<?= e($t['url_lampiran']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success" title="Link Referensi"><i class="bi bi-link-45deg"></i></a><?php endif; ?><a href="nilai_tugas.php?tugas_id=<?= $t['id'] ?>" class="btn btn-sm btn-outline-success"><i class="bi bi-people"></i></a><a href="hapus_konten.php?tipe=tugas&id=<?= $t['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Hapus?')"><i class="bi bi-trash"></i></a></div></div>
                                                 <?php endwhile; else: echo "<div class='alert alert-light border small py-2 mb-0'>Belum ada tugas.</div>"; endif; ?>
                                             </div>
                                             <?php endif; ?>
 
                                             <!-- TAB DAFTAR HADIR -->
                                             <?php if ($p['ada_absensi']): ?>
-                                            <div class="tab-pane fade" id="absensi-<?= $p['id'] ?>">
+                                            <div class="tab-pane fade <?= (!$p['ada_materi'] && !$p['ada_tugas']) ? 'show active' : '' ?>" id="absensi-<?= $p['id'] ?>">
                                                 <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2"><h6 class="fw-bold mb-0 text-primary">Sesi Daftar Hadir</h6><button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAbsen<?= $p['id'] ?>">Atur Waktu</button></div>
                                                 <div class="table-responsive"><table class="table table-bordered table-sm align-middle"><thead class="table-light"><tr><th>Nama Taruna</th><th class="text-center">Status</th><th class="text-center">Waktu</th></tr></thead><tbody><?php $q_taruna = mysqli_query($koneksi, "SELECT t.id AS taruna_id, u.nama_lengkap FROM taruna t JOIN users u ON u.id = t.user_id WHERE u.status = 'aktif' $filter_jurusan ORDER BY u.nama_lengkap ASC"); if(mysqli_num_rows($q_taruna) > 0): while($tr = mysqli_fetch_assoc($q_taruna)): $q_absen = mysqli_query($koneksi, "SELECT status, waktu_absen FROM absensi WHERE pertemuan_id = {$p['id']} AND taruna_id = {$tr['taruna_id']}"); $absen = mysqli_fetch_assoc($q_absen); ?><tr><td><?= e($tr['nama_lengkap']) ?></td><td class="text-center"><?= $absen ? "<span class='badge bg-success'>{$absen['status']}</span>" : "<span class='badge bg-secondary'>Belum</span>" ?></td><td class="text-center small text-muted"><?= $absen ? date('H:i', strtotime($absen['waktu_absen'])) : '-' ?></td></tr><?php endwhile; else: echo "<tr><td colspan='3' class='text-center py-3 text-muted'>Tidak ada Taruna di jurusan ini.</td></tr>"; endif; ?></tbody></table></div>
                                             </div>
@@ -211,7 +238,7 @@ include __DIR__ . '/../includes/header.php';
 
                                             <!-- TAB KUIS -->
                                             <?php if ($p['ada_kuis']): ?>
-                                            <div class="tab-pane fade" id="kuis-<?= $p['id'] ?>">
+                                            <div class="tab-pane fade <?= (!$p['ada_materi'] && !$p['ada_tugas'] && !$p['ada_absensi']) ? 'show active' : '' ?>" id="kuis-<?= $p['id'] ?>">
                                                 <div class="d-flex justify-content-between mb-3"><h6 class="fw-bold text-primary">Daftar Kuis</h6><a href="buat_kuis.php?pertemuan_id=<?= $p['id'] ?>&mapel_id=<?= $mapel['mapel_id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-primary">Buat Kuis Baru</a></div>
                                                 <?php $q_kuis = mysqli_query($koneksi, "SELECT * FROM kuis WHERE pertemuan_id = {$p['id']} AND kelas_id = {$kelas_id}"); if (mysqli_num_rows($q_kuis) > 0): while($k = mysqli_fetch_assoc($q_kuis)): ?><div class="content-card mb-2"><div class="d-flex align-items-center gap-3"><div class="content-icon materi"><i class="bi bi-patch-question"></i></div><div><div class="fw-bold text-dark"><?= e($k['judul']) ?></div></div></div><a href="detail_kuis.php?kuis_id=<?= $k['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-success">Kelola</a></div><?php endwhile; else: echo "<div class='alert alert-light border small py-2'>Belum ada kuis.</div>"; endif; ?>
                                             </div>
@@ -219,7 +246,7 @@ include __DIR__ . '/../includes/header.php';
 
                                             <!-- TAB FORUM -->
                                             <?php if ($p['ada_forum']): ?>
-                                            <div class="tab-pane fade" id="forum-<?= $p['id'] ?>">
+                                            <div class="tab-pane fade <?= (!$p['ada_materi'] && !$p['ada_tugas'] && !$p['ada_absensi'] && !$p['ada_kuis']) ? 'show active' : '' ?>" id="forum-<?= $p['id'] ?>">
                                                 <div class="d-flex justify-content-between mb-3"><h6 class="fw-bold text-primary">Forum Diskusi</h6><a href="buat_forum.php?mapel_id=<?= $mapel['mapel_id'] ?>&kelas_id=<?= $kelas_id ?>&pertemuan_id=<?= $p['id'] ?>" class="btn btn-sm btn-primary">Buat Topik</a></div>
                                                 <?php $q_forum = mysqli_query($koneksi, "SELECT f.*, u.nama_lengkap FROM forum f JOIN users u ON u.id = f.user_id WHERE f.pertemuan_id = {$p['id']} AND f.kelas_id = {$kelas_id} ORDER BY f.created_at DESC"); if (mysqli_num_rows($q_forum) > 0): while($f = mysqli_fetch_assoc($q_forum)): ?><div class="content-card mb-2"><div class="d-flex align-items-center gap-3"><div class="content-icon tugas"><i class="bi bi-chat-dots"></i></div><div><div class="fw-bold text-dark"><?= e($f['judul']) ?></div></div></div><a href="<?= baseUrl() ?>/detail_forum.php?forum_id=<?= $f['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-outline-primary">Buka</a></div><?php endwhile; else: echo "<div class='alert alert-light border small py-2'>Belum ada diskusi.</div>"; endif; ?>
                                             </div>
@@ -254,9 +281,23 @@ include __DIR__ . '/../includes/header.php';
                 <div class="modal-body">
                     <input type="hidden" name="mapel_id" value="<?= $mapel['mapel_id'] ?>">
                     <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
-                    <div class="mb-3"><label class="form-label small fw-bold">Nama Pertemuan</label><input type="text" name="nama_pertemuan" class="form-control" required></div>
-                    <div class="mb-3"><label class="form-label small fw-bold">Tanggal</label><input type="date" name="tanggal" class="form-control" required></div>
-                    <div class="mb-3"><label class="form-label small fw-bold">Deskripsi Materi (Opsional)</label><textarea name="deskripsi" class="form-control" rows="3" placeholder="Jelaskan secara singkat apa yang akan dipelajari di pertemuan ini..."></textarea></div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Nama Pertemuan</label>
+                        <input type="text" name="nama_pertemuan" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Tanggal</label>
+                        <input type="date" name="tanggal" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Deskripsi Materi (Opsional)</label>
+                        <textarea name="deskripsi" class="form-control" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">URL Aktivitas / Link Referensi (Opsional)</label>
+                        <input type="url" name="url_aktivitas" class="form-control" placeholder="https://zoom.us/... atau https://drive.google.com/...">
+                        <small class="text-muted" style="font-size:0.7rem;">Contoh: Link Zoom meeting, Google Drive materi, atau video YouTube.</small>
+                    </div>
                 </div>
                 <div class="modal-footer border-0 pt-0"><button type="submit" class="btn btn-primary fw-bold">Simpan</button></div>
             </form>
@@ -336,9 +377,9 @@ include __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Modal Upload Materi, Tugas, Absen (Sama seperti sebelumnya) -->
-    <div class="modal fade" id="modalUploadMateri<?= $p['id'] ?>" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow-lg" style="border-radius: 20px;"><form action="proses_upload_materi.php" method="POST" enctype="multipart/form-data"><div class="modal-body"><input type="hidden" name="mapel_id" value="<?= $mapel['mapel_id'] ?>"><input type="hidden" name="kelas_id" value="<?= $kelas_id ?>"><input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>"><div class="mb-3"><label class="form-label small fw-bold">Judul Materi</label><input type="text" name="judul" class="form-control" required></div><div class="mb-3"><label class="form-label small fw-bold">Deskripsi</label><textarea name="deskripsi" class="form-control" rows="2"></textarea></div><div class="mb-3"><label class="form-label small fw-bold">File</label><input type="file" name="file_materi[]" class="form-control" multiple required></div></div><div class="modal-footer border-0 pt-0"><button type="submit" class="btn btn-primary">Upload Semua</button></div></form></div></div></div>
+    <div class="modal fade" id="modalUploadMateri<?= $p['id'] ?>" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow-lg" style="border-radius: 20px;"><form action="proses_upload_materi.php" method="POST" enctype="multipart/form-data"><div class="modal-body"><input type="hidden" name="mapel_id" value="<?= $mapel['mapel_id'] ?>"><input type="hidden" name="kelas_id" value="<?= $kelas_id ?>"><input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>"><div class="mb-3"><label class="form-label small fw-bold">Judul Materi</label><input type="text" name="judul" class="form-control" required></div><div class="mb-3"><label class="form-label small fw-bold">Deskripsi</label><textarea name="deskripsi" class="form-control" rows="2"></textarea></div><div class="mb-3"><label class="form-label small fw-bold">File (PDF, DOCX, PPT, XLSX, CSV, JPG, ZIP, dll)</label><input type="file" name="file_materi[]" class="form-control" multiple required></div><div class="mb-3"><label class="form-label small fw-bold">URL Referensi Tambahan (Opsional)</label><input type="url" name="url_lampiran" class="form-control" placeholder="https://..."></div></div><div class="modal-footer border-0 pt-0"><button type="submit" class="btn btn-primary">Upload Semua</button></div></form></div></div></div>
 
-    <div class="modal fade" id="modalBuatTugas<?= $p['id'] ?>" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow-lg" style="border-radius: 20px;"><form action="proses_buat_tugas.php" method="POST" enctype="multipart/form-data"><div class="modal-body"><input type="hidden" name="mapel_id" value="<?= $mapel['mapel_id'] ?>"><input type="hidden" name="kelas_id" value="<?= $kelas_id ?>"><input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>"><div class="mb-3"><label class="form-label small fw-bold">Judul Tugas</label><input type="text" name="judul" class="form-control" required></div><div class="mb-3"><label class="form-label small fw-bold">Instruksi</label><textarea name="instruksi" class="form-control" rows="3"></textarea></div><div class="mb-3"><label class="form-label small fw-bold">Deadline</label><input type="datetime-local" name="deadline" class="form-control" required></div></div><div class="modal-footer border-0 pt-0"><button type="submit" class="btn btn-primary">Simpan</button></div></form></div></div></div>
+    <div class="modal fade" id="modalBuatTugas<?= $p['id'] ?>" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow-lg" style="border-radius: 20px;"><form action="proses_buat_tugas.php" method="POST" enctype="multipart/form-data"><div class="modal-body"><input type="hidden" name="mapel_id" value="<?= $mapel['mapel_id'] ?>"><input type="hidden" name="kelas_id" value="<?= $kelas_id ?>"><input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>"><div class="mb-3"><label class="form-label small fw-bold">Judul Tugas</label><input type="text" name="judul" class="form-control" required></div><div class="mb-3"><label class="form-label small fw-bold">Instruksi</label><textarea name="instruksi" class="form-control" rows="3"></textarea></div><div class="mb-3"><label class="form-label small fw-bold">Deadline</label><input type="datetime-local" name="deadline" class="form-control" required></div><div class="mb-3"><label class="form-label small fw-bold">File Lampiran (Opsional)</label><input type="file" name="file_lampiran" class="form-control"></div><div class="mb-3"><label class="form-label small fw-bold">URL Lampiran / Referensi (Opsional)</label><input type="url" name="url_lampiran" class="form-control" placeholder="https://..."></div></div><div class="modal-footer border-0 pt-0"><button type="submit" class="btn btn-primary">Simpan</button></div></form></div></div></div>
 
     <div class="modal fade" id="modalAbsen<?= $p['id'] ?>" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow-lg" style="border-radius: 20px;"><form action="proses_atur_absensi.php" method="POST"><div class="modal-body"><input type="hidden" name="pertemuan_id" value="<?= $p['id'] ?>"><input type="hidden" name="mapel_id" value="<?= $mapel['mapel_id'] ?>"><input type="hidden" name="kelas_id" value="<?= $kelas_id ?>"><div class="mb-3"><label class="form-label small fw-bold">Waktu Buka</label><input type="datetime-local" name="absensi_buka" class="form-control" value="<?= $p['absensi_buka'] ? date('Y-m-d\TH:i:s', strtotime($p['absensi_buka'])) : '' ?>" required></div><div class="mb-3"><label class="form-label small fw-bold">Waktu Tutup</label><input type="datetime-local" name="absensi_tutup" class="form-control" value="<?= $p['absensi_tutup'] ? date('Y-m-d\TH:i:s', strtotime($p['absensi_tutup'])) : '' ?>" required></div></div><div class="modal-footer border-0 pt-0"><button type="submit" class="btn btn-primary w-100">Simpan</button></div></form></div></div></div>
 <?php endwhile; ?>

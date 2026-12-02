@@ -10,6 +10,13 @@ $pertemuan_id = (int)$_POST['pertemuan_id'];
 $judul        = trim($_POST['judul']);
 $instruksi    = trim($_POST['instruksi']);
 $deadline     = $_POST['deadline'];
+$url_lampiran = trim($_POST['url_lampiran'] ?? '');
+
+if ($url_lampiran !== '' && !filter_var($url_lampiran, FILTER_VALIDATE_URL)) {
+    $_SESSION['error'] = "Format URL Lampiran tidak valid.";
+    header("Location: kelas.php?kelas_id=$kelas_id");
+    exit;
+}
 
 $file_lampiran = NULL;
 if (isset($_FILES['file_lampiran']) && $_FILES['file_lampiran']['error'] === UPLOAD_ERR_OK) {
@@ -18,6 +25,12 @@ if (isset($_FILES['file_lampiran']) && $_FILES['file_lampiran']['error'] === UPL
     $upload_dir = __DIR__ . '/../uploads/tugas/';
     
     if (!is_dir($upload_dir)) mkdir($upload_dir, 0777, true);
+    $allowed = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xlsx', 'xls', 'csv', 'zip', 'rar', 'jpg', 'jpeg', 'png'];
+    if (!in_array($ext, $allowed)) {
+        $_SESSION['error'] = "Format file tidak didukung.";
+        header("Location: kelas.php?kelas_id=$kelas_id");
+        exit;
+    }
     if (move_uploaded_file($_FILES['file_lampiran']['tmp_name'], $upload_dir . $new_filename)) {
         $file_lampiran = $new_filename;
     }
@@ -32,8 +45,8 @@ if (mysqli_num_rows($cek_pengampu) == 0 && $dosen_id > 0) {
     mysqli_query($koneksi, "INSERT INTO pengampu (dosen_id, mapel_id) VALUES ($dosen_id, $mapel_id)");
 }
 
-$stmt = mysqli_prepare($koneksi, "INSERT INTO tugas (mapel_id, kelas_id, pertemuan_id, judul, instruksi, deadline, file_lampiran) VALUES (?, ?, ?, ?, ?, ?, ?)");
-mysqli_stmt_bind_param($stmt, "iiissss", $mapel_id, $kelas_id, $pertemuan_id, $judul, $instruksi, $deadline, $file_lampiran);
+$stmt = mysqli_prepare($koneksi, "INSERT INTO tugas (mapel_id, kelas_id, pertemuan_id, judul, instruksi, deadline, file_lampiran, url_lampiran) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+mysqli_stmt_bind_param($stmt, "iiisssss", $mapel_id, $kelas_id, $pertemuan_id, $judul, $instruksi, $deadline, $file_lampiran, $url_lampiran);
 
 if (mysqli_stmt_execute($stmt)) {
     mysqli_stmt_close($stmt);
