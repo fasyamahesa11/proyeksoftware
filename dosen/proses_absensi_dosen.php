@@ -81,6 +81,8 @@ if ($aksi === 'checkout') {
          (pertemuan_id, kelas_id, dosen_id, tanggal, waktu_masuk, status, metode, materi_disampaikan, catatan) 
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) 
          ON DUPLICATE KEY UPDATE 
+         kelas_id = VALUES(kelas_id),
+         tanggal = VALUES(tanggal),
          status = VALUES(status), 
          metode = VALUES(metode), 
          materi_disampaikan = VALUES(materi_disampaikan), 
@@ -124,9 +126,11 @@ if ($aksi === 'checkout') {
     }
 }
 
-$redirect = $_POST['redirect'] ?? 'kelas';
+$redirect        = $_POST['redirect'] ?? 'kelas';
+$filter_kelas_id = (int)($_POST['filter_kelas_id'] ?? 0);
 if ($redirect === 'daftar_hadir') {
-    header("Location: " . baseUrl() . "/dosen/DaftarHadir/index.php?kelas_id=$kelas_id");
+    $qs = "tab=dosen" . ($filter_kelas_id > 0 ? "&kelas_id=$filter_kelas_id" : "");
+    header("Location: " . baseUrl() . "/dosen/DaftarHadir/index.php?$qs");
 } else {
     header("Location: " . baseUrl() . "/dosen/kelas.php?kelas_id=$kelas_id");
 }

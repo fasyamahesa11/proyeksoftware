@@ -58,10 +58,8 @@ $menu_items = $menus[$role] ?? [];
 ?>
 <aside class="app-sidebar" id="appSidebar">
     <!-- Brand -->
-    <div class="sidebar-brand">
-        <!-- Pastikan tag img ini ada -->
-        <img src="<?= $base_url ?>/assets/img/<?= e($branding['logo']) ?>" alt="Logo">
-        
+     <div class="sidebar-brand">
+        <img src="<?= $base_url ?>/assets/img/<?= e($branding['logo']) ?>" alt="Logo" onerror="this.style.display='none'">
         <div class="sidebar-brand-text">
             <strong><?= e($branding['nama_singkat']) ?></strong>
             <small><?= e($branding['tagline']) ?></small>

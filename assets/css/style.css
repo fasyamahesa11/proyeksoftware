@@ -27,16 +27,18 @@
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 16px;
-    --shadow-sm: 0 1px 3px rgba(0,0,0,0.06);
-    --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
-    --shadow-lg: 0 10px 30px rgba(0,0,0,0.12);
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+    --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.12);
     --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* ============================================================
    BASE
    ============================================================ */
-* { box-sizing: border-box; }
+* {
+    box-sizing: border-box;
+}
 
 body {
     font-family: var(--font-utama);
@@ -47,21 +49,37 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
     font-family: var(--font-heading);
     font-weight: 600;
     color: var(--text-dark);
 }
 
-a { text-decoration: none; transition: var(--transition); }
+a {
+    text-decoration: none;
+    transition: var(--transition);
+}
 
 /* Scrollbar modern */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
 ::-webkit-scrollbar-thumb {
     background: rgba(13, 71, 161, 0.2);
     border-radius: 4px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
     background: var(--primary);
 }
@@ -90,7 +108,7 @@ a { text-decoration: none; transition: var(--transition); }
 }
 
 .app-sidebar::-webkit-scrollbar-thumb {
-    background: rgba(255,255,255,0.2);
+    background: rgba(255, 255, 255, 0.2);
 }
 
 /* ============================================
@@ -101,7 +119,7 @@ a { text-decoration: none; transition: var(--transition); }
     align-items: center;
     gap: 12px;
     padding: 20px;
-    border-bottom: 1px solid rgba(255,255,255,0.1);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     background: rgba(0, 0, 0, 0.15);
     text-decoration: none;
 }
@@ -109,15 +127,20 @@ a { text-decoration: none; transition: var(--transition); }
 /* Gaya untuk Gambar Logo */
 .sidebar-brand img {
     display: block !important;
-    width: 52px !important;    /* Sedikit diperbesar biar gagah */
+    width: 52px !important;
+    /* Sedikit diperbesar biar gagah */
     height: 52px !important;
     object-fit: contain !important;
-    background: transparent !important; /* <-- HILANGKAN KOTAK PUTIH */
-    padding: 0 !important;              /* <-- HILANGKAN JARAK DALAM */
+    background: transparent !important;
+    /* <-- HILANGKAN KOTAK PUTIH */
+    padding: 0 !important;
+    /* <-- HILANGKAN JARAK DALAM */
     border-radius: 0 !important;
-    box-shadow: none !important;        /* <-- HILANGKAN SHADOW */
+    box-shadow: none !important;
+    /* <-- HILANGKAN SHADOW */
     flex-shrink: 0;
-    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); /* Tambah bayangan tipis di logo emasnya aja */
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+    /* Tambah bayangan tipis di logo emasnya aja */
 }
 
 /* Gaya untuk Teks */
@@ -158,7 +181,9 @@ a { text-decoration: none; transition: var(--transition); }
     margin: 0;
 }
 
-.sidebar-menu li { margin-bottom: 2px; }
+.sidebar-menu li {
+    margin-bottom: 2px;
+}
 
 .sidebar-menu a {
     display: flex;
@@ -166,7 +191,7 @@ a { text-decoration: none; transition: var(--transition); }
     gap: 12px;
     padding: 11px 14px;
     border-radius: var(--radius-sm);
-    color: rgba(255,255,255,0.85);
+    color: rgba(255, 255, 255, 0.85);
     font-size: 0.9rem;
     font-weight: 500;
     transition: var(--transition);
@@ -174,13 +199,13 @@ a { text-decoration: none; transition: var(--transition); }
 }
 
 .sidebar-menu a:hover {
-    background: rgba(255,255,255,0.1);
+    background: rgba(255, 255, 255, 0.1);
     color: #fff;
     transform: translateX(2px);
 }
 
 .sidebar-menu a.active {
-    background: rgba(255,255,255,0.15);
+    background: rgba(255, 255, 255, 0.15);
     color: #fff;
     font-weight: 600;
 }
@@ -239,7 +264,10 @@ a { text-decoration: none; transition: var(--transition); }
     transition: var(--transition);
     display: none;
 }
-.navbar-toggle:hover { background: var(--bg-body); }
+
+.navbar-toggle:hover {
+    background: var(--bg-body);
+}
 
 .navbar-title {
     font-size: 1rem;
@@ -355,11 +383,13 @@ a { text-decoration: none; transition: var(--transition); }
     text-align: left;
     line-height: 1.2;
 }
+
 .navbar-user-info strong {
     display: block;
     font-size: 0.85rem;
     color: var(--text-dark);
 }
+
 .navbar-user-info small {
     font-size: 0.7rem;
     color: var(--text-muted);
@@ -378,11 +408,13 @@ a { text-decoration: none; transition: var(--transition); }
 .page-header {
     margin-bottom: 24px;
 }
+
 .page-header h1 {
     font-size: 1.5rem;
     margin: 0 0 4px;
     font-weight: 700;
 }
+
 .page-header p {
     color: var(--text-muted);
     margin: 0;
@@ -397,11 +429,18 @@ a { text-decoration: none; transition: var(--transition); }
     color: var(--text-muted);
     margin-bottom: 8px;
 }
+
 .breadcrumb-modern a {
     color: var(--text-muted);
 }
-.breadcrumb-modern a:hover { color: var(--primary); }
-.breadcrumb-modern .sep { opacity: 0.5; }
+
+.breadcrumb-modern a:hover {
+    color: var(--primary);
+}
+
+.breadcrumb-modern .sep {
+    opacity: 0.5;
+}
 
 /* ============================================================
    CARDS
@@ -463,13 +502,36 @@ a { text-decoration: none; transition: var(--transition); }
     flex-shrink: 0;
 }
 
-.stat-card-icon.primary { background: rgba(13,71,161,0.1); color: var(--primary); }
-.stat-card-icon.success { background: rgba(46,125,50,0.1); color: var(--success); }
-.stat-card-icon.warning { background: rgba(237,108,2,0.1); color: var(--warning); }
-.stat-card-icon.accent  { background: rgba(211,47,47,0.1); color: var(--accent); }
-.stat-card-icon.info    { background: rgba(2,136,209,0.1); color: var(--info); }
+.stat-card-icon.primary {
+    background: rgba(13, 71, 161, 0.1);
+    color: var(--primary);
+}
 
-.stat-card-body { flex: 1; min-width: 0; }
+.stat-card-icon.success {
+    background: rgba(46, 125, 50, 0.1);
+    color: var(--success);
+}
+
+.stat-card-icon.warning {
+    background: rgba(237, 108, 2, 0.1);
+    color: var(--warning);
+}
+
+.stat-card-icon.accent {
+    background: rgba(211, 47, 47, 0.1);
+    color: var(--accent);
+}
+
+.stat-card-icon.info {
+    background: rgba(2, 136, 209, 0.1);
+    color: var(--info);
+}
+
+.stat-card-body {
+    flex: 1;
+    min-width: 0;
+}
+
 .stat-card-label {
     font-size: 0.75rem;
     text-transform: uppercase;
@@ -478,6 +540,7 @@ a { text-decoration: none; transition: var(--transition); }
     font-weight: 600;
     margin-bottom: 4px;
 }
+
 .stat-card-value {
     font-size: 1.75rem;
     font-weight: 700;
@@ -508,17 +571,19 @@ a { text-decoration: none; transition: var(--transition); }
     background: var(--primary);
     color: #fff;
 }
+
 .btn-modern.primary:hover {
     background: var(--primary-dark);
     color: #fff;
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(13,71,161,0.3);
+    box-shadow: 0 4px 12px rgba(13, 71, 161, 0.3);
 }
 
 .btn-modern.accent {
     background: var(--accent);
     color: #fff;
 }
+
 .btn-modern.accent:hover {
     background: var(--accent-dark);
     color: #fff;
@@ -529,6 +594,7 @@ a { text-decoration: none; transition: var(--transition); }
     color: var(--primary);
     border: 1.5px solid var(--primary);
 }
+
 .btn-modern.outline:hover {
     background: var(--primary);
     color: #fff;
@@ -538,6 +604,7 @@ a { text-decoration: none; transition: var(--transition); }
     background: transparent;
     color: var(--text-muted);
 }
+
 .btn-modern.ghost:hover {
     background: var(--bg-body);
     color: var(--text-dark);
@@ -556,23 +623,27 @@ a { text-decoration: none; transition: var(--transition); }
     font-size: 0.9rem;
     margin-bottom: 16px;
 }
+
 .alert-modern.success {
-    background: rgba(46,125,50,0.08);
+    background: rgba(46, 125, 50, 0.08);
     border-color: var(--success);
     color: var(--success);
 }
+
 .alert-modern.danger {
-    background: rgba(211,47,47,0.08);
+    background: rgba(211, 47, 47, 0.08);
     border-color: var(--danger);
     color: var(--danger);
 }
+
 .alert-modern.warning {
-    background: rgba(237,108,2,0.08);
+    background: rgba(237, 108, 2, 0.08);
     border-color: var(--warning);
     color: var(--warning);
 }
+
 .alert-modern.info {
-    background: rgba(2,136,209,0.08);
+    background: rgba(2, 136, 209, 0.08);
     border-color: var(--info);
     color: var(--info);
 }
@@ -584,21 +655,27 @@ a { text-decoration: none; transition: var(--transition); }
     .app-sidebar {
         transform: translateX(-100%);
     }
+
     .app-sidebar.show {
         transform: translateX(0);
     }
+
     .app-main {
         margin-left: 0;
     }
+
     .navbar-toggle {
         display: block;
     }
+
     .navbar-search {
         display: none;
     }
+
     .app-content {
         padding: 20px 16px;
     }
+
     .navbar-user-info {
         display: none;
     }
@@ -608,12 +685,13 @@ a { text-decoration: none; transition: var(--transition); }
 .sidebar-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,0.5);
+    background: rgba(0, 0, 0, 0.5);
     z-index: 999;
     opacity: 0;
     visibility: hidden;
     transition: var(--transition);
 }
+
 .sidebar-overlay.show {
     opacity: 1;
     visibility: visible;
@@ -623,15 +701,118 @@ a { text-decoration: none; transition: var(--transition); }
    ANIMATIONS
    ============================================================ */
 @keyframes fadeInUp {
-    from { opacity: 0; transform: translateY(10px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 .animate-in {
     animation: fadeInUp 0.4s ease-out;
 }
 
-.animate-delay-1 { animation-delay: 0.05s; animation-fill-mode: both; }
-.animate-delay-2 { animation-delay: 0.1s;  animation-fill-mode: both; }
-.animate-delay-3 { animation-delay: 0.15s; animation-fill-mode: both; }
-.animate-delay-4 { animation-delay: 0.2s;  animation-fill-mode: both; }
+.animate-delay-1 {
+    animation-delay: 0.05s;
+    animation-fill-mode: both;
+}
+
+.animate-delay-2 {
+    animation-delay: 0.1s;
+    animation-fill-mode: both;
+}
+
+.animate-delay-3 {
+    animation-delay: 0.15s;
+    animation-fill-mode: both;
+}
+
+.animate-delay-4 {
+    animation-delay: 0.2s;
+    animation-fill-mode: both;
+}
+
+/* ==========================================
+   FIX: Sembunyikan tombol hamburger saat sidebar terbuka
+   ========================================== */
+body.sidebar-open .navbar-toggle {
+    display: none !important;
+}
+
+/* Atur hierarki z-index di mobile agar sidebar (termasuk logo & brand di atas)
+   selalu berada di atas navbar dan tidak tertutup bar putih navbar */
+@media (max-width: 991.98px) {
+    .app-navbar {
+        z-index: 1030 !important;
+    }
+
+    .sidebar-overlay {
+        z-index: 1045 !important;
+    }
+
+    .app-sidebar {
+        z-index: 1050 !important;
+        max-width: 85vw;
+    }
+}
+
+/* ==========================================
+   FIX MUTLAK: Logo & Teks Sidebar di Mobile
+   ========================================== */
+@media (max-width: 991.98px) {
+
+    /* Paksa sidebar-brand selalu tampil rapi di atas sidebar */
+    .app-sidebar .sidebar-brand {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        padding: 16px 20px !important;
+        gap: 12px !important;
+        background: rgba(0, 0, 0, 0.15) !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+        min-height: 70px !important;
+    }
+
+    /* Ukuran logo proporsional (40px x 40px) & tampil bersih */
+    .app-sidebar .sidebar-brand img {
+        display: block !important;
+        width: 40px !important;
+        height: 40px !important;
+        object-fit: contain !important;
+        background: transparent !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        flex-shrink: 0 !important;
+        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3)) !important;
+    }
+
+    /* Teks brand terbaca jelas */
+    .app-sidebar .sidebar-brand-text {
+        display: flex !important;
+        flex-direction: column !important;
+        line-height: 1.25 !important;
+        text-align: left !important;
+        min-width: 0 !important;
+    }
+
+    .app-sidebar .sidebar-brand-text strong {
+        display: block !important;
+        font-size: 1rem !important;
+        font-weight: 700 !important;
+        color: #ffffff !important;
+        white-space: nowrap !important;
+    }
+
+    .app-sidebar .sidebar-brand-text small {
+        display: block !important;
+        font-size: 0.65rem !important;
+        color: rgba(255, 255, 255, 0.78) !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.5px !important;
+    }
+}

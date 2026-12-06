@@ -7,16 +7,19 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$pertemuan_id = (int)($_POST['pertemuan_id'] ?? 0);
-$taruna_id    = (int)($_POST['taruna_id'] ?? 0);
-$kelas_id     = (int)($_POST['kelas_id'] ?? 0);
-$status       = $_POST['status'] ?? '';
-$redirect     = $_POST['redirect'] ?? 'kelas';
+$pertemuan_id    = (int)($_POST['pertemuan_id'] ?? 0);
+$taruna_id       = (int)($_POST['taruna_id'] ?? 0);
+$kelas_id        = (int)($_POST['kelas_id'] ?? 0);
+$filter_kelas_id = (int)($_POST['filter_kelas_id'] ?? 0);
+$status          = $_POST['status'] ?? '';
+$redirect        = $_POST['redirect'] ?? 'kelas';
+
+$dh_query = "tab=taruna&sesi_id=$pertemuan_id&open_kelas=$kelas_id" . ($filter_kelas_id > 0 ? "&kelas_id=$filter_kelas_id" : "") . "#sesi-$kelas_id-$pertemuan_id";
 
 if ($pertemuan_id <= 0 || $taruna_id <= 0 || !in_array($status, ['Hadir', 'Izin', 'Sakit', 'Alpha'])) {
     $_SESSION['error'] = "Data perubahan presensi tidak valid.";
     if ($redirect === 'daftar_hadir') {
-        header("Location: " . baseUrl() . "/dosen/DaftarHadir/index.php?kelas_id=$kelas_id");
+        header("Location: " . baseUrl() . "/dosen/DaftarHadir/index.php?$dh_query");
     } else {
         header("Location: " . baseUrl() . "/dosen/kelas.php?kelas_id=$kelas_id");
     }
@@ -56,7 +59,7 @@ if (mysqli_stmt_execute($stmt)) {
 }
 
 if ($redirect === 'daftar_hadir') {
-    header("Location: " . baseUrl() . "/dosen/DaftarHadir/index.php?kelas_id=$kelas_id");
+    header("Location: " . baseUrl() . "/dosen/DaftarHadir/index.php?$dh_query");
 } else {
     header("Location: " . baseUrl() . "/dosen/kelas.php?kelas_id=$kelas_id");
 }

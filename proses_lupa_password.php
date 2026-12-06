@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/koneksi.php';
-require_once __DIR__ . '/helpers/mailer.php'; // Panggil mailer
+require_once __DIR__ . '/helpers/mailer.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: " . baseUrl() . "/lupa_password.php");
@@ -8,8 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $identity = trim($_POST['identity'] ?? '');
-// TANGKAP VARIABEL 'npm' DENGAN BENAR
-$npm      = trim($_POST['npm'] ?? ''); 
+$npm      = trim($_POST['npm'] ?? '');
 
 if ($identity === '' || $npm === '') {
     $_SESSION['error'] = "Semua field wajib diisi.";
@@ -17,7 +16,7 @@ if ($identity === '' || $npm === '') {
     exit;
 }
 
-// Cari user berdasarkan username/email DAN NPM (kolom nit di tabel taruna)
+// Cari user berdasarkan username/email DAN NPM
 $stmt = mysqli_prepare($koneksi,
     "SELECT u.id, u.nama_lengkap, u.email, u.status
      FROM users u
@@ -63,7 +62,12 @@ mysqli_stmt_bind_param($stmt, "iss", $user_id, $token, $expires);
 mysqli_stmt_execute($stmt);
 mysqli_stmt_close($stmt);
 
-$link = "http://localhost" . baseUrl() . "/reset_password.php?token=" . $token;
+// ==============================================================
+// PERBAIKAN: Deteksi URL secara dinamis (localhost / hosting)
+// ==============================================================
+$protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http";
+$host     = $_SERVER['HTTP_HOST'];
+$link     = $protocol . "://" . $host . baseUrl() . "/reset_password.php?token=" . $token;
 
 // Kirim Email Asli
 $subject = "Reset Password Akun Mulia Angkasa Akademi";

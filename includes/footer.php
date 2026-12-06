@@ -15,8 +15,19 @@ $base_url = baseUrl();
     <script>
         // Toggle sidebar (mobile)
         function toggleSidebar() {
-            document.getElementById('appSidebar').classList.toggle('show');
-            document.getElementById('sidebarOverlay').classList.toggle('show');
+            const sidebar = document.getElementById('appSidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            const body = document.body;
+
+            sidebar.classList.toggle('show');
+            overlay.classList.toggle('show');
+
+            // Tambah/hapus class 'sidebar-open' di body
+            if (sidebar.classList.contains('show')) {
+                body.classList.add('sidebar-open');
+            } else {
+                body.classList.remove('sidebar-open');
+            }
         }
 
         // Auto-hide alert setelah 5 detik
