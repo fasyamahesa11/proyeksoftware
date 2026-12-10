@@ -240,7 +240,20 @@ include __DIR__ . '/../includes/header.php';
                                             <?php if ($p['ada_kuis']): ?>
                                             <div class="tab-pane fade <?= (!$p['ada_materi'] && !$p['ada_tugas'] && !$p['ada_absensi']) ? 'show active' : '' ?>" id="kuis-<?= $p['id'] ?>">
                                                 <div class="d-flex justify-content-between mb-3"><h6 class="fw-bold text-primary">Daftar Kuis</h6><a href="buat_kuis.php?pertemuan_id=<?= $p['id'] ?>&mapel_id=<?= $mapel['mapel_id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-primary">Buat Kuis Baru</a></div>
-                                                <?php $q_kuis = mysqli_query($koneksi, "SELECT * FROM kuis WHERE pertemuan_id = {$p['id']} AND kelas_id = {$kelas_id}"); if (mysqli_num_rows($q_kuis) > 0): while($k = mysqli_fetch_assoc($q_kuis)): ?><div class="content-card mb-2"><div class="d-flex align-items-center gap-3"><div class="content-icon materi"><i class="bi bi-patch-question"></i></div><div><div class="fw-bold text-dark"><?= e($k['judul']) ?></div></div></div><a href="detail_kuis.php?kuis_id=<?= $k['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-success">Kelola</a></div><?php endwhile; else: echo "<div class='alert alert-light border small py-2'>Belum ada kuis.</div>"; endif; ?>
+                                                <?php $q_kuis = mysqli_query($koneksi, "SELECT * FROM kuis WHERE pertemuan_id = {$p['id']} AND kelas_id = {$kelas_id}"); if (mysqli_num_rows($q_kuis) > 0): $now_kuis = date('Y-m-d H:i:s'); while($k = mysqli_fetch_assoc($q_kuis)):
+                                                    $wb = $k['waktu_buka'] ?? null;
+                                                    $wt = $k['waktu_tutup'] ?? null;
+                                                    if (!empty($wb) && $now_kuis < $wb) {
+                                                        $status_kuis_label = 'Belum Dibuka';
+                                                        $status_kuis_badge = 'bg-warning text-dark';
+                                                    } elseif (!empty($wt) && $now_kuis > $wt) {
+                                                        $status_kuis_label = 'Ditutup';
+                                                        $status_kuis_badge = 'bg-danger';
+                                                    } else {
+                                                        $status_kuis_label = 'Sedang Berjalan';
+                                                        $status_kuis_badge = 'bg-success';
+                                                    }
+                                                ?><div class="content-card mb-2"><div class="d-flex align-items-center gap-3"><div class="content-icon materi"><i class="bi bi-patch-question"></i></div><div><div class="fw-bold text-dark d-flex align-items-center gap-2 flex-wrap"><?= e($k['judul']) ?> <span class="badge <?= $status_kuis_badge ?>"><?= e($status_kuis_label) ?></span></div><?php if (!empty($wb) || !empty($wt)): ?><small class="text-muted"><?= !empty($wb) ? 'Buka: ' . e(date('d M Y, H:i', strtotime($wb))) : '' ?><?= (!empty($wb) && !empty($wt)) ? ' &bull; ' : '' ?><?= !empty($wt) ? 'Tutup: ' . e(date('d M Y, H:i', strtotime($wt))) : '' ?></small><?php endif; ?></div></div><a href="detail_kuis.php?kuis_id=<?= $k['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-success">Kelola</a></div><?php endwhile; else: echo "<div class='alert alert-light border small py-2'>Belum ada kuis.</div>"; endif; ?>
                                             </div>
                                             <?php endif; ?>
 

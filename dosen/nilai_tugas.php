@@ -6,7 +6,7 @@ $tugas_id = isset($_GET['tugas_id']) ? (int)$_GET['tugas_id'] : 0;
 if ($tugas_id <= 0) { header("Location: dashboard.php"); exit; }
 
 $stmt = mysqli_prepare($koneksi, 
-    "SELECT t.judul, t.deadline, mp.nama_mapel, mp.id AS mapel_id 
+    "SELECT t.judul, t.deadline, t.kelas_id, mp.nama_mapel, mp.id AS mapel_id 
      FROM tugas t JOIN mata_pelajaran mp ON mp.id = t.mapel_id 
      WHERE t.id = ? LIMIT 1"
 );
@@ -39,7 +39,7 @@ include __DIR__ . '/../includes/header.php';
             <div class="page-header animate-in">
                 <div class="breadcrumb-modern">
                     <a href="dashboard.php">Dashboard</a> / 
-                    <a href="kelas.php?mapel_id=<?= $tugas['mapel_id'] ?>"><?= e($tugas['nama_mapel']) ?></a> / 
+                    <a href="kelas.php?kelas_id=<?= (int)$tugas['kelas_id'] ?>"><?= e($tugas['nama_mapel']) ?></a> / 
                     <span>Nilai Tugas</span>
                 </div>
                 <h1><?= e($tugas['judul']) ?></h1>
@@ -68,9 +68,24 @@ include __DIR__ . '/../includes/header.php';
                                     <tr>
                                         <td><div class="fw-bold text-dark"><?= e($row['nama_lengkap']) ?></div><small class="text-muted">NPM: <?= e($row['nit']) ?></small></td>
                                         <td>
-                                            <?= date('d M Y, H:i', strtotime($row['waktu_kumpul'])) ?>
-                                            <?php if (strtotime($row['waktu_kumpul']) > strtotime($tugas['deadline'])): ?>
-                                                <br><span class="badge bg-danger mt-1">Terlambat</span>
+                                            <div><?= e(date('d M Y, H:i', strtotime($row['waktu_kumpul']))) ?></div>
+                                            <?php
+                                            $ts_kumpul   = strtotime($row['waktu_kumpul']);
+                                            $ts_deadline = strtotime($tugas['deadline']);
+                                            if ($ts_kumpul > $ts_deadline):
+                                                $dt_deadline = new DateTime($tugas['deadline']);
+                                                $dt_kumpul   = new DateTime($row['waktu_kumpul']);
+                                                $diff = $dt_deadline->diff($dt_kumpul);
+                                                $bagian = [];
+                                                if ($diff->d > 0) $bagian[] = $diff->d . ' hari';
+                                                if ($diff->h > 0) $bagian[] = $diff->h . ' jam';
+                                                if ($diff->i > 0) $bagian[] = $diff->i . ' menit';
+                                                if (empty($bagian)) $bagian[] = $diff->s . ' detik';
+                                                $selisih_teks = implode(' ', $bagian);
+                                            ?>
+                                                <span class="badge bg-danger mt-1">Terlambat <?= e($selisih_teks) ?></span>
+                                            <?php else: ?>
+                                                <span class="badge bg-success mt-1">Tepat Waktu</span>
                                             <?php endif; ?>
                                         </td>
                                         <td><a href="<?= baseUrl() ?>/uploads/tugas/<?= e($row['file_jawaban']) ?>" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-arrow-down"></i> Buka</a></td>

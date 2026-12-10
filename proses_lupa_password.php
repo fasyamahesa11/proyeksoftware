@@ -17,9 +17,9 @@ if ($identity === '' || $npm === '') {
 }
 
 // Cari user berdasarkan username/email DAN NPM
-$stmt = mysqli_prepare($koneksi,
+$stmt = mysqli_prepare($koneksi,  
     "SELECT u.id, u.nama_lengkap, u.email, u.status
-     FROM users u
+     FROM users u  
      JOIN taruna t ON t.user_id = u.id
      WHERE (u.username = ? OR u.email = ?)
        AND t.nit = ?

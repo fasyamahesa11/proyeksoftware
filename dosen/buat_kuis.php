@@ -12,15 +12,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $judul = trim($_POST['judul'] ?? '');
     $deskripsi = trim($_POST['deskripsi'] ?? '');
     $metode_input = $_POST['metode_input'] ?? 'manual';
+    $raw_buka  = trim($_POST['waktu_buka'] ?? '');
+    $raw_tutup = trim($_POST['waktu_tutup'] ?? '');
+
+    $waktu_buka  = ($raw_buka !== '') ? date('Y-m-d H:i:s', strtotime($raw_buka)) : NULL;
+    $waktu_tutup = ($raw_tutup !== '') ? date('Y-m-d H:i:s', strtotime($raw_tutup)) : NULL;
     
     if (empty($judul)) {
         $error_msg = "Judul Kuis wajib diisi.";
+    } elseif ($waktu_buka && $waktu_tutup && strtotime($waktu_tutup) <= strtotime($waktu_buka)) {
+        $error_msg = "Waktu tutup kuis harus lebih akhir dari waktu buka.";
     } else {
         // 1. Simpan Kuis
-        $stmt = mysqli_prepare($koneksi, "INSERT INTO kuis (mapel_id, kelas_id, pertemuan_id, judul, deskripsi) VALUES (?, ?, ?, ?, ?)");
-        mysqli_stmt_bind_param($stmt, "iiiss", $mapel_id, $kelas_id, $pertemuan_id, $judul, $deskripsi);
+        $stmt = mysqli_prepare($koneksi, "INSERT INTO kuis (mapel_id, kelas_id, pertemuan_id, judul, deskripsi, waktu_buka, waktu_tutup) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        mysqli_stmt_bind_param($stmt, "iiissss", $mapel_id, $kelas_id, $pertemuan_id, $judul, $deskripsi, $waktu_buka, $waktu_tutup);
         mysqli_stmt_execute($stmt);
         $kuis_id = mysqli_insert_id($koneksi);
+        mysqli_stmt_close($stmt);
 
         // 2. Simpan Soal (Manual atau Aiken)
         if ($metode_input === 'manual' && isset($_POST['pertanyaan'])) {
@@ -131,6 +139,16 @@ include __DIR__ . '/../includes/header.php';
                         <div class="col-md-6">
                             <label class="form-label fw-bold small">Deskripsi Singkat</label>
                             <input type="text" name="deskripsi" class="form-control" value="<?= e($_POST['deskripsi'] ?? '') ?>">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small">Waktu Buka Kuis (Opsional)</label>
+                            <input type="datetime-local" name="waktu_buka" class="form-control" value="<?= e($_POST['waktu_buka'] ?? '') ?>">
+                            <small class="text-muted" style="font-size: 0.72rem;">Kosongkan jika kuis langsung dibuka sekarang.</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small">Waktu Tutup / Batas Akhir (Opsional)</label>
+                            <input type="datetime-local" name="waktu_tutup" class="form-control" value="<?= e($_POST['waktu_tutup'] ?? '') ?>">
+                            <small class="text-muted" style="font-size: 0.72rem;">Timer countdown Taruna dihitung menuju waktu tutup ini.</small>
                         </div>
                     </div>
 

@@ -274,7 +274,7 @@ include __DIR__ . '/../includes/header.php';
                                                     <div class="assignment-card">
                                                         <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
                                                             <div class="fw-bold text-dark fs-6"><i class="bi bi-journal-check text-primary me-1"></i> <?= e($t['judul']) ?></div>
-                                                            <span class="deadline-badge <?= $is_terlambat ? 'normal' : 'urgent' ?>"><i class="bi bi-clock"></i> <?= date('d M Y, H:i', strtotime($t['deadline'])) ?></span>
+                                                            <span class="deadline-badge <?= $is_terlambat ? 'urgent' : 'normal' ?>"><i class="bi bi-clock"></i> <?= date('d M Y, H:i', strtotime($t['deadline'])) ?></span>
                                                         </div>
                                                         <p class="small text-muted mb-3"><?= e($t['instruksi']) ?></p>
                                                         
@@ -294,10 +294,16 @@ include __DIR__ . '/../includes/header.php';
                                                         <?php endif; ?>
                                                         
                                                         <?php if ($kumpul): ?>
+                                                            <?php $kumpul_terlambat = (strtotime($kumpul['waktu_kumpul']) > strtotime($t['deadline'])); ?>
                                                             <div class="p-3 rounded-3" style="background: #f0fdf4; border: 1px solid #bbf7d0;">
-                                                                <div class="d-flex align-items-center gap-2 mb-2">
+                                                                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
                                                                     <i class="bi bi-check-circle-fill text-success fs-5"></i>
                                                                     <span class="fw-bold text-success">Sudah Dikumpulkan</span>
+                                                                    <?php if ($kumpul_terlambat): ?>
+                                                                        <span class="badge bg-danger">Terlambat</span>
+                                                                    <?php else: ?>
+                                                                        <span class="badge bg-success">Tepat Waktu</span>
+                                                                    <?php endif; ?>
                                                                     <small class="text-muted ms-auto"><?= date('d M Y, H:i', strtotime($kumpul['waktu_kumpul'])) ?></small>
                                                                 </div>
                                                                 <?php if ($kumpul['nilai'] !== null): ?>
@@ -310,6 +316,12 @@ include __DIR__ . '/../includes/header.php';
                                                                 <?php endif; ?>
                                                             </div>
                                                         <?php else: ?>
+                                                            <?php if ($is_terlambat): ?>
+                                                                <div class="alert alert-warning py-2 small mb-2">
+                                                                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                                                    Anda sudah melewati tenggat waktu. Tugas masih bisa dikumpulkan, tetapi akan ditandai terlambat.
+                                                                </div>
+                                                            <?php endif; ?>
                                                             <form action="proses_kumpul_tugas.php" method="POST" enctype="multipart/form-data" class="d-flex flex-column flex-sm-row gap-2 mt-2">
                                                                 <input type="hidden" name="tugas_id" value="<?= $t['id'] ?>">
                                                                 <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
@@ -354,17 +366,35 @@ include __DIR__ . '/../includes/header.php';
                                                 <h6 class="fw-bold mb-3 border-bottom pb-2 text-primary"><i class="bi bi-patch-question"></i> Asesmen</h6>
                                                 <?php 
                                                 $q_kuis = mysqli_query($koneksi, "SELECT k.*, (SELECT skor FROM kuis_jawaban kj WHERE kj.kuis_id = k.id AND kj.taruna_id = $taruna_id) AS skor_taruna FROM kuis k WHERE k.pertemuan_id = {$p['id']} AND k.kelas_id = {$kelas_id}");
-                                                if (mysqli_num_rows($q_kuis) > 0): while($k = mysqli_fetch_assoc($q_kuis)): ?>
+                                                if (mysqli_num_rows($q_kuis) > 0): $now_kuis = date('Y-m-d H:i:s'); while($k = mysqli_fetch_assoc($q_kuis)):
+                                                    $wb = $k['waktu_buka'] ?? null;
+                                                    $wt = $k['waktu_tutup'] ?? null;
+                                                ?>
                                                     <div class="border rounded p-3 mb-3" style="background: #f8fafc;">
                                                         <div class="fw-bold text-dark mb-1"><i class="bi bi-patch-question text-primary"></i> <?= e($k['judul']) ?></div>
-                                                        <p class="small text-muted mb-3"><?= e($k['deskripsi']) ?></p>
+                                                        <p class="small text-muted mb-2"><?= e($k['deskripsi']) ?></p>
                                                         <?php if ($k['skor_taruna'] !== null): ?>
                                                             <div class="alert alert-success py-2 small mb-0 d-flex justify-content-between align-items-center">
                                                                 <span><i class="bi bi-check-circle-fill"></i> <strong>Selesai!</strong></span>
                                                                 <span class="badge bg-primary fs-6">Skor: <?= $k['skor_taruna'] ?> / 100</span>
                                                             </div>
+                                                        <?php elseif (!empty($wb) && $now_kuis < $wb): ?>
+                                                            <div class="alert alert-warning py-2 small mb-2">
+                                                                <i class="bi bi-hourglass-top me-1"></i> Kuis dibuka pada <strong><?= e(date('d M Y, H:i', strtotime($wb))) ?> WIB</strong>.
+                                                            </div>
+                                                            <button type="button" class="btn btn-sm btn-secondary w-100" disabled><i class="bi bi-lock"></i> Belum Dibuka</button>
+                                                        <?php elseif (!empty($wt) && $now_kuis > $wt): ?>
+                                                            <div class="alert alert-danger py-2 small mb-2">
+                                                                <i class="bi bi-lock-fill me-1"></i> Kuis ditutup pada <?= e(date('d M Y, H:i', strtotime($wt))) ?> WIB.
+                                                            </div>
+                                                            <button type="button" class="btn btn-sm btn-danger w-100" disabled><i class="bi bi-x-circle"></i> Kuis Ditutup</button>
                                                         <?php else: ?>
-                                                            <a href="kerjakan_kuis.php?kuis_id=<?= $k['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-primary w-100"><i class="bi bi-pencil-square"></i> Kerjakan</a>
+                                                            <?php if (!empty($wt)): ?>
+                                                                <div class="small text-danger fw-semibold mb-2">
+                                                                    <i class="bi bi-alarm me-1"></i> Batas akhir: <?= e(date('d M Y, H:i', strtotime($wt))) ?> WIB
+                                                                </div>
+                                                            <?php endif; ?>
+                                                            <a href="kerjakan_kuis.php?kuis_id=<?= $k['id'] ?>&kelas_id=<?= $kelas_id ?>" class="btn btn-sm btn-primary w-100"><i class="bi bi-pencil-square"></i> Kerjakan Kuis</a>
                                                         <?php endif; ?>
                                                     </div>
                                                 <?php endwhile; else: echo "<div class='alert alert-light border small py-2 mb-0'>Belum ada asesmen.</div>"; endif; ?>

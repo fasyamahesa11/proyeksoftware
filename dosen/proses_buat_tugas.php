@@ -9,7 +9,8 @@ $kelas_id     = (int)$_POST['kelas_id'];
 $pertemuan_id = (int)$_POST['pertemuan_id'];
 $judul        = trim($_POST['judul']);
 $instruksi    = trim($_POST['instruksi']);
-$deadline     = $_POST['deadline'];
+$raw_deadline = trim($_POST['deadline'] ?? '');
+$deadline     = ($raw_deadline !== '') ? date('Y-m-d H:i:s', strtotime($raw_deadline)) : date('Y-m-d H:i:s');
 $url_lampiran = trim($_POST['url_lampiran'] ?? '');
 
 if ($url_lampiran !== '' && !filter_var($url_lampiran, FILTER_VALIDATE_URL)) {

@@ -2,360 +2,723 @@
 require_once __DIR__ . '/../koneksi.php';
 cekRole('taruna');
 
-$user_id = $_SESSION['user_id'];
+$user_id = (int)$_SESSION['user_id'];
 
-// 1. Ambil ID Taruna
-$stmt = mysqli_prepare($koneksi, "SELECT id, nit FROM taruna WHERE user_id = ? LIMIT 1");
+// 1. Ambil Identitas Taruna (Nama, NPM, Jurusan, Angkatan)
+$stmt = mysqli_prepare($koneksi,
+    "SELECT t.id, t.nit, t.jurusan, t.angkatan, u.nama_lengkap
+     FROM taruna t
+     JOIN users u ON u.id = t.user_id
+     WHERE t.user_id = ? LIMIT 1"
+);
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $taruna = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-$taruna_id = $taruna['id'];
-$npm = $taruna['nit'];
+mysqli_stmt_close($stmt);
 
-// 2. Ambil semua kelas yang diikuti (di tahun ajaran aktif)
-// Untuk simplifikasi, kita ambil semua mapel yang memiliki tugas/kuis/absensi untuk taruna ini
-$sql = "SELECT DISTINCT k.id AS kelas_id, k.kode_kelas, mp.nama_mapel, u.nama_lengkap AS nama_dosen
-        FROM kelas k
-        JOIN mata_pelajaran mp ON mp.id = k.mapel_id
-        LEFT JOIN dosen d ON d.id = k.dosen_id
-        LEFT JOIN users u ON u.id = d.user_id
-        JOIN tahun_ajaran ta ON ta.id = k.tahun_ajaran_id
-        WHERE ta.status = 'aktif'
-        ORDER BY mp.nama_mapel ASC";
-$result = mysqli_query($koneksi, $sql);
+$taruna_id      = (int)($taruna['id'] ?? 0);
+$nama_taruna    = $taruna['nama_lengkap'] ?? ($_SESSION['nama_lengkap'] ?? '-');
+$npm            = $taruna['nit'] ?? '-';
+$jurusan_taruna = $taruna['jurusan'] ?? 'AVSEC';
+$angkatan       = $taruna['angkatan'] ?? '-';
 
-$page_title = 'Rapor Saya'; $menu_active = 'rapor';
-$branding = require __DIR__ . '/../config/branding.php';
+// 2. Ambil Tahun Ajaran Aktif
+$q_ta = mysqli_query($koneksi, "SELECT id, tahun, semester FROM tahun_ajaran WHERE status = 'aktif' LIMIT 1");
+$ta = $q_ta ? mysqli_fetch_assoc($q_ta) : null;
+$ta_id    = (int)($ta['id'] ?? 0);
+$ta_tahun = $ta['tahun'] ?? '-';                    
+$ta_sem   = $ta['semester'] ?? '-';
+
+// Helper konversi Grade standar perkuliahan: A (>=85), B (>=70), C (>=60), D (>=50), E (<50)
+function konversiGradeRapor($nilai_akhir) {
+    if ($nilai_akhir >= 85) {
+        return ['grade' => 'A', 'huruf' => 'Sangat Baik', 'badge' => 'bg-success', 'bobot' => 4.0];
+    } elseif ($nilai_akhir >= 70) {
+        return ['grade' => 'B', 'huruf' => 'Baik', 'badge' => 'bg-primary', 'bobot' => 3.0];
+    } elseif ($nilai_akhir >= 60) {
+        return ['grade' => 'C', 'huruf' => 'Cukup', 'badge' => 'bg-warning text-dark', 'bobot' => 2.0];
+    } elseif ($nilai_akhir >= 50) {
+        return ['grade' => 'D', 'huruf' => 'Kurang', 'badge' => 'bg-orange text-white', 'bobot' => 1.0];
+    }
+    return ['grade' => 'E', 'huruf' => 'Tidak Lulus', 'badge' => 'bg-danger', 'bobot' => 0.0];
+}
+
+// 3. Query semua Mata Pelajaran pada Tahun Ajaran Aktif + rata-rata tugas & kuis per kelas_id
+$semua_mapel   = [];
+$mapel_umum    = [];
+$mapel_jurusan = [];
+
+if ($taruna_id > 0) {
+    $sql = "SELECT k.id AS kelas_id, k.kode_kelas,
+                   mp.id AS mapel_id, mp.kode_mapel, mp.nama_mapel, mp.jurusan,
+                   u.nama_lengkap AS nama_dosen,
+                   COALESCE(tgs.rata_tugas, 0) AS rata_tugas,
+                   COALESCE(tgs.jml_tugas, 0) AS jml_tugas,
+                   COALESCE(ks.rata_kuis, 0) AS rata_kuis,
+                   COALESCE(ks.jml_kuis, 0) AS jml_kuis
+            FROM kelas k
+            JOIN mata_pelajaran mp ON mp.id = k.mapel_id
+            JOIN tahun_ajaran ta ON ta.id = k.tahun_ajaran_id
+            LEFT JOIN dosen d ON d.id = k.dosen_id
+            LEFT JOIN users u ON u.id = d.user_id
+            LEFT JOIN (
+                SELECT t.kelas_id, AVG(pt.nilai) AS rata_tugas, COUNT(pt.id) AS jml_tugas
+                FROM pengumpulan_tugas pt
+                JOIN tugas t ON t.id = pt.tugas_id
+                WHERE pt.taruna_id = ? AND pt.nilai IS NOT NULL
+                GROUP BY t.kelas_id
+            ) tgs ON tgs.kelas_id = k.id
+            LEFT JOIN (
+                SELECT ku.kelas_id, AVG(kj.skor) AS rata_kuis, COUNT(kj.id) AS jml_kuis
+                FROM kuis_jawaban kj
+                JOIN kuis ku ON ku.id = kj.kuis_id
+                WHERE kj.taruna_id = ?
+                GROUP BY ku.kelas_id
+            ) ks ON ks.kelas_id = k.id
+            WHERE ta.status = 'aktif'
+              AND (mp.jurusan = 'Semua' OR mp.jurusan = ?)
+            ORDER BY mp.kode_mapel ASC, mp.nama_mapel ASC";
+
+    $stmt_m = mysqli_prepare($koneksi, $sql);
+    mysqli_stmt_bind_param($stmt_m, "iis", $taruna_id, $taruna_id, $jurusan_taruna);
+    mysqli_stmt_execute($stmt_m);
+    $res_mapel = mysqli_stmt_get_result($stmt_m);
+
+    // Prepared statement untuk kehadiran per mapel/kelas
+    $stmt_hadir = mysqli_prepare($koneksi,
+        "SELECT COUNT(*) AS total
+         FROM absensi a
+         JOIN pertemuan p ON p.id = a.pertemuan_id
+         WHERE a.taruna_id = ?
+           AND p.mapel_id = ?
+           AND (p.kelas_id IS NULL OR p.kelas_id = 0 OR p.kelas_id = ?)
+           AND a.status = 'Hadir'"
+    );
+
+    while ($row = mysqli_fetch_assoc($res_mapel)) {
+        $kid = (int)$row['kelas_id'];
+        $mid = (int)$row['mapel_id'];
+
+        $jml_tugas  = (int)$row['jml_tugas'];
+        $jml_kuis   = (int)$row['jml_kuis'];
+        $rata_tugas = ($jml_tugas > 0) ? round((float)$row['rata_tugas'], 2) : 0.0;
+        $rata_kuis  = ($jml_kuis > 0) ? round((float)$row['rata_kuis'], 2) : 0.0;
+        $is_kosong  = ($jml_tugas === 0 && $jml_kuis === 0);
+
+        // Hitung kehadiran per mapel
+        mysqli_stmt_bind_param($stmt_hadir, "iii", $taruna_id, $mid, $kid);
+        mysqli_stmt_execute($stmt_hadir);
+        $r_h = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_hadir));
+        $hadir_mapel = (int)($r_h['total'] ?? 0);
+
+        if ($is_kosong) {
+            $nilai_akhir = null;
+            $grade       = '-';
+            $nilai_huruf = '-';
+            $badge       = 'bg-secondary';
+            $bobot       = 0.0;
+        } else {
+            // Nilai Akhir = (Rata Tugas * 40%) + (Rata Kuis * 60%)
+            $nilai_akhir = round(($rata_tugas * 0.40) + ($rata_kuis * 0.60), 2);
+            $konv        = konversiGradeRapor($nilai_akhir);
+            $grade       = $konv['grade'];
+            $nilai_huruf = $konv['huruf'];
+            $badge       = $konv['badge'];
+            $bobot       = $konv['bobot'];
+        }
+
+        $row['sks']         = isset($row['sks']) && (int)$row['sks'] > 0 ? (int)$row['sks'] : 2;
+        $row['jml_tugas']   = $jml_tugas;
+        $row['jml_kuis']    = $jml_kuis;
+        $row['rata_tugas']  = $rata_tugas;
+        $row['rata_kuis']   = $rata_kuis;
+        $row['hadir']       = $hadir_mapel;
+        $row['is_kosong']   = $is_kosong;
+        $row['nilai_akhir'] = $nilai_akhir;
+        $row['nilai_huruf'] = $nilai_huruf;
+        $row['grade']       = $grade;
+        $row['badge']       = $badge;
+        $row['bobot']       = $bobot;
+
+        $semua_mapel[] = $row;
+        if (($row['jurusan'] ?? 'Semua') === 'Semua') {
+            $mapel_umum[] = $row;
+        } else {
+            $mapel_jurusan[] = $row;
+        }
+    }
+
+    mysqli_stmt_close($stmt_hadir);
+    mysqli_stmt_close($stmt_m);
+}
+
+// Statistik ringkasan layar (global)
+$q_tugas_g = mysqli_query($koneksi, "SELECT AVG(nilai) AS rata FROM pengumpulan_tugas WHERE taruna_id = $taruna_id AND nilai IS NOT NULL");
+$r_tugas_g = $q_tugas_g ? mysqli_fetch_assoc($q_tugas_g) : null;
+$global_rata_tugas = ($r_tugas_g && $r_tugas_g['rata'] !== null) ? round((float)$r_tugas_g['rata'], 1) : 0;
+
+$q_kuis_g = mysqli_query($koneksi, "SELECT AVG(skor) AS rata FROM kuis_jawaban WHERE taruna_id = $taruna_id");
+$r_kuis_g = $q_kuis_g ? mysqli_fetch_assoc($q_kuis_g) : null;
+$global_rata_kuis = ($r_kuis_g && $r_kuis_g['rata'] !== null) ? round((float)$r_kuis_g['rata'], 1) : 0;
+
+$q_hadir_g = mysqli_query($koneksi, "SELECT COUNT(*) AS total FROM absensi WHERE taruna_id = $taruna_id AND status = 'Hadir'");
+$total_hadir = (int)(($q_hadir_g ? mysqli_fetch_assoc($q_hadir_g)['total'] : 0) ?? 0);
+
+$q_absen_g = mysqli_query($koneksi, "SELECT COUNT(*) AS total FROM absensi WHERE taruna_id = $taruna_id");
+$total_absen = (int)(($q_absen_g ? mysqli_fetch_assoc($q_absen_g)['total'] : 0) ?? 0);
+$persen_hadir = ($total_absen > 0) ? round(($total_hadir / $total_absen) * 100) : 0;
+
+// Format tanggal cetak Indonesia
+$bulan_indo = [
+    1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+];
+$tanggal_cetak = date('d') . ' ' . ($bulan_indo[(int)date('n')] ?? date('F')) . ' ' . date('Y');
+
+$page_title  = 'Rapor Saya';
+$menu_active = 'rapor';
+$branding    = require __DIR__ . '/../config/branding.php';
 include __DIR__ . '/../includes/header.php';
 ?>
 
 <style>
     /* =========================================
-       MEMAKSA PERUBAHAN WARNA & DESAIN (ANTI-CACHE)
+       TAMPILAN LAYAR (NORMAL WEB VIEW)
        ========================================= */
-
-    /* 1. HEADER KHS (Lebih Premium & Teks Putih Bersih) */
     .rapor-header {
-        background: #1e3a8a !important; /* Biru gelap solid, tidak pakai gradient agar teks aman */
-        background-image: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%) !important;
-        border-radius: 24px !important;
-        padding: 40px !important;
-        position: relative;
-        overflow: hidden;
-        box-shadow: 0 20px 40px -10px rgba(37, 99, 235, 0.4) !important;
-        margin-bottom: 32px !important;
-    }
-    
-    /* Paksa Judul KHS jadi Putih Bersih */
-    .rapor-header h2 {
-        color: #ffffff !important; 
-        -webkit-text-fill-color: #ffffff !important; /* Mengatasi jika ada efek gradient text */
-        opacity: 1 !important; /* Pastikan tidak transparan */
-        font-weight: 800 !important;
-        letter-spacing: -0.5px;
-        margin-bottom: 12px !important;
-        text-shadow: 0 2px 4px rgba(0,0,0,0.1); /* Sedikit bayangan agar makin tegas */
-    }
-    
-    /* Paksa teks NPM dan Tahun Ajaran jadi Putih */
-    .rapor-header p, .rapor-header span, .rapor-header strong {
-        color: #ffffff !important; 
-        -webkit-text-fill-color: #ffffff !important;
-        opacity: 1 !important;
-        font-size: 1.05rem;
+        background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+        border-radius: 20px;
+        padding: 28px 32px;
+        box-shadow: 0 15px 30px -10px rgba(37, 99, 235, 0.35);
+        margin-bottom: 24px;
+        color: #ffffff;
     }
 
-    /* 2. KOTAK STATISTIK (Bebas dari Hitam) */
     .stat-box {
-        background: #ffffff !important;
-        border: 1px solid #e2e8f0 !important;
-        border-radius: 20px !important;
-        padding: 30px 24px !important;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 22px 20px;
         text-align: center;
-        transition: all 0.3s ease;
         height: 100%;
-        box-shadow: 0 10px 25px -5px rgba(0,0,0,0.03) !important;
+        box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.04);
+        transition: all 0.25s ease;
     }
+
     .stat-box:hover {
-        transform: translateY(-8px);
-        box-shadow: 0 25px 30px -10px rgba(0,0,0,0.08) !important;
-        border-color: #bfdbfe !important;
+        transform: translateY(-4px);
+        border-color: #bfdbfe;
     }
-    
-    /* Ikon Wrapper */
+
     .stat-icon-wrapper {
-        width: 65px;
-        height: 65px;
-        border-radius: 18px;
+        width: 54px;
+        height: 54px;
+        border-radius: 14px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        margin-bottom: 20px;
-    }
-    .bg-soft-primary { background: #eff6ff !important; color: #3b82f6 !important; }
-    .bg-soft-success { background: #ecfdf5 !important; color: #10b981 !important; }
-    .bg-soft-warning { background: #fffbeb !important; color: #f59e0b !important; }
-
-    /* Teks Judul Kotak */
-    .stat-title {
-        color: #64748b !important; /* Abu-abu slate, bukan hitam */
-        font-size: 0.85rem !important;
-        font-weight: 700 !important;
-        letter-spacing: 1px !important;
-        text-transform: uppercase !important;
-        margin-bottom: 12px !important;
-    }
-    
-    /* ANGKA STATISTIK */
-    .stat-value {
-        font-size: 3.5rem !important;
-        font-weight: 800 !important;
-        line-height: 1 !important;
-        margin-bottom: 0 !important;
-        letter-spacing: -1.5px !important;
-        color: inherit !important; 
-    }
-    .val-primary { color: #2563eb !important; } /* Biru */
-    .val-success { color: #059669 !important; } /* Hijau */
-    .val-warning { color: #d97706 !important; } /* Oranye */
-
-    /* 3. TABEL & CARD (Bersih & Profesional) */
-    .card-modern {
-        border-radius: 24px !important;
-        border: 1px solid #e2e8f0 !important;
-        box-shadow: 0 10px 30px -10px rgba(0,0,0,0.05) !important;
-        padding: 35px !important;
-        background: #ffffff !important;
-    }
-    
-    /* Judul Tabel */
-    .card-modern h5 {
-        color: #1e293b !important; /* Biru Dongker Gelap, bukan hitam pekat */
-        font-weight: 800 !important;
+        margin-bottom: 12px;
+        font-size: 1.5rem;
     }
 
-    .table-rapor {
-        margin-bottom: 0;
+    .bg-soft-primary { background: #eff6ff; color: #2563eb; }
+    .bg-soft-success { background: #ecfdf5; color: #10b981; }
+    .bg-soft-warning { background: #fffbeb; color: #f59e0b; }
+    .bg-orange       { background-color: #ea580c !important; }
+
+    .card-rapor {
+        border-radius: 20px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 10px 25px -10px rgba(0, 0, 0, 0.05);
+        padding: 28px;
+        background: #ffffff;
     }
+
+    .card-rapor:hover {
+        transform: none !important;
+    }
+
     .table-rapor th {
-        font-weight: 700 !important;
-        color: #475569 !important;
+        font-weight: 700;
+        color: #475569;
         text-transform: uppercase;
-        font-size: 0.75rem !important;
-        letter-spacing: 1px !important;
-        background: #f8fafc !important;
-        border-bottom: 2px solid #e2e8f0 !important;
-        padding: 18px 16px !important;
+        font-size: 0.75rem;
+        letter-spacing: 0.6px;
+        background: #f8fafc;
+        border-bottom: 2px solid #e2e8f0;
+        padding: 14px 12px;
     }
+
     .table-rapor td {
         vertical-align: middle;
-        padding: 20px 16px !important;
-        border-bottom: 1px solid #f1f5f9 !important;
-    }
-    .table-hover tbody tr:hover {
-        background-color: #f8fafc !important;
-    }
-    
-    /* Teks di dalam Tabel */
-    .mapel-name {
-        color: #1e293b !important; /* Warna gelap elegan, bukan hitam pekat */
-        font-weight: 700 !important;
-        font-size: 1.05rem;
-        margin-bottom: 4px;
-    }
-    .dosen-name {
-        color: #64748b !important;
-        font-weight: 500 !important;
-    }
-    .nilai-text {
-        color: #334155 !important;
-        font-weight: 800 !important;
-        font-size: 1.1rem !important;
-    }
-    
-    /* Badge Kode Kelas */
-    .badge-kelas {
-        background: #f1f5f9 !important;
-        color: #475569 !important;
-        border: 1px solid #e2e8f0 !important;
-        font-weight: 600 !important;
-        padding: 4px 10px !important;
-        border-radius: 6px !important;
-        font-size: 0.75rem !important;
+        padding: 14px 12px;
+        border-bottom: 1px solid #f1f5f9;
     }
 
-    /* 4. GRADE CIRCLE (Lingkaran Nilai) */
-    .grade-circle {
-        width: 52px; height: 52px;
-        border-radius: 50%;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 800;
-        font-size: 1.3rem;
-        color: #ffffff !important;
-        box-shadow: 0 8px 15px -3px rgba(0,0,0,0.2) !important;
+    /* Sembunyikan format cetak KHS di layar */
+    .print-only-khs {
+        display: none;
+    }
+
+    /* =========================================
+       TAMPILAN CETAK (@media print - KHS RESMI)
+       ========================================= */
+    @page {
+        size: A4 portrait;
+        margin: 2cm;
+    }
+
+    @media print {
+        .app-sidebar,
+        .app-navbar,
+        .sidebar-overlay,
+        .screen-only,
+        .no-print,
+        .d-print-none {
+            display: none !important;
+        }
+
+        html,
+        body {
+            background: #ffffff !important;
+            color: #000000 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            font-family: 'Times New Roman', Times, serif !important;
+            font-size: 12pt !important;
+        }
+
+        .app-wrapper,
+        .app-main,
+        .app-content {
+            display: block !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            background: #ffffff !important;
+        }
+
+        .print-only-khs {
+            display: block !important;
+            font-family: 'Times New Roman', Times, serif !important;
+            font-size: 12pt !important;
+            color: #000000 !important;
+        }
+
+        .khs-kop {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding-bottom: 12px;
+            border-bottom: 3px solid #000000;
+            margin-bottom: 16px;
+        }
+
+        .khs-kop img {
+            width: 68px;
+            height: 68px;
+            object-fit: contain;
+        }
+
+        .khs-kop-text {
+            flex: 1;
+            text-align: center;
+        }
+
+        .khs-kop-text h2 {
+            margin: 0;
+            font-family: 'Times New Roman', Times, serif !important;
+            font-size: 16pt;
+            font-weight: bold;
+            color: #000000 !important;
+        }
+
+        .khs-kop-text p {
+            margin: 2px 0 0;
+            font-size: 10.5pt;
+            color: #000000 !important;
+        }
+
+        .khs-judul {
+            text-align: center;
+            margin: 14px 0 18px;
+        }
+
+        .khs-judul h3 {
+            margin: 0;
+            font-family: 'Times New Roman', Times, serif !important;
+            font-size: 13.5pt;
+            font-weight: bold;
+            text-decoration: underline;
+            color: #000000 !important;
+        }
+
+        .khs-identitas {
+            width: 100%;
+            margin-bottom: 18px;
+            font-size: 11.5pt;
+        }
+
+        .khs-identitas td {
+            padding: 3px 6px;
+            vertical-align: top;
+        }
+
+        .khs-section-heading {
+            font-weight: bold;
+            font-size: 11.5pt;
+            text-transform: uppercase;
+            margin: 14px 0 6px;
+            color: #000000 !important;
+        }
+
+        .khs-print-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 14px;
+            font-size: 11pt;
+        }
+
+        .khs-print-table th,
+        .khs-print-table td {
+            border: 1px solid #000000;
+            padding: 6px 8px;
+            color: #000000 !important;
+            vertical-align: middle;
+        }
+
+        .khs-print-table thead th {
+            background: #eeeeee !important;
+            text-align: center;
+            font-weight: bold;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .khs-print-section,
+        .khs-print-table tr,
+        .khs-ttd-wrapper {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        .khs-ttd-wrapper {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 28px;
+            font-size: 11.5pt;
+        }
+
+        .khs-ttd-col {
+            width: 45%;
+        }
+
+        .khs-ttd-space {
+            margin-top: 60px;
+            font-weight: bold;
+            text-decoration: underline;
+        }
     }
 </style>
 
 <div class="app-wrapper">
     <?php include __DIR__ . '/../includes/sidebar.php'; ?>
     <div class="app-main">
-        <?php include __DIR__ . '/../includes/navbar.php'; ?> 
+        <?php include __DIR__ . '/../includes/navbar.php'; ?>
         <main class="app-content">
-            
-            <!-- HEADER RAPOR -->
-            <div class="rapor-header animate-in">
-                <div style="position: relative; z-index: 1;">
-                    <h2 class="fw-bold mb-3">Kartu Hasil Studi (KHS)</h2>
-                    <div class="d-flex align-items-center gap-3" style="opacity: 0.95; font-size: 1rem;">
-                        <span><i class="bi bi-person-badge me-2"></i>NPM: <strong><?= e($npm) ?></strong></span>
-                        <span class="text-white-50">|</span>
-                        <span><i class="bi bi-calendar-check me-2"></i>Tahun Ajaran Aktif</span>
+
+            <!-- ========================================================= -->
+            <!-- 1. TAMPILAN LAYAR (NORMAL) - HILANG SAAT PRINT            -->
+            <!-- ========================================================= -->
+            <div class="screen-only d-print-none">
+
+                <!-- Header -->
+                <div class="rapor-header animate-in">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div>
+                            <h2 class="fw-bold mb-1 text-white">Kartu Hasil Studi (KHS)</h2>
+                            <div class="d-flex flex-wrap align-items-center gap-3 small" style="opacity: 0.92;">
+                                <span><i class="bi bi-person-badge me-1"></i> <?= e($nama_taruna) ?> (<strong><?= e($npm) ?></strong>)</span>
+                                <span>|</span>
+                                <span><i class="bi bi-mortarboard me-1"></i> <?= e($jurusan_taruna) ?></span>
+                                <span>|</span>
+                                <span><i class="bi bi-calendar-check me-1"></i> Tahun Ajaran Aktif: <strong><?= e($ta_tahun) ?> (<?= e($ta_sem) ?>)</strong></span>
+                            </div>
+                        </div>
                     </div>
                 </div>
+
+                <!-- Ringkasan Statistik Global -->
+                <div class="row g-3 mb-4 animate-in animate-delay-1">
+                    <div class="col-md-4">
+                        <div class="stat-box">
+                            <div class="stat-icon-wrapper bg-soft-primary">
+                                <i class="bi bi-clipboard-check"></i>
+                            </div>
+                            <div class="text-muted small fw-bold text-uppercase mb-1">Rata-rata Tugas</div>
+                            <h2 class="fw-bold text-primary mb-0"><?= $global_rata_tugas ?></h2>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-box">
+                            <div class="stat-icon-wrapper bg-soft-success">
+                                <i class="bi bi-patch-question"></i>
+                            </div>
+                            <div class="text-muted small fw-bold text-uppercase mb-1">Rata-rata Kuis</div>
+                            <h2 class="fw-bold text-success mb-0"><?= $global_rata_kuis ?></h2>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-box">
+                            <div class="stat-icon-wrapper bg-soft-warning">
+                                <i class="bi bi-calendar-check"></i>
+                            </div>
+                            <div class="text-muted small fw-bold text-uppercase mb-1">Persentase Kehadiran</div>
+                            <h2 class="fw-bold text-warning mb-0"><?= $persen_hadir ?>%</h2>
+                            <small class="text-muted"><?= $total_hadir ?> dari <?= $total_absen ?> Sesi</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabel Nilai Normal -->
+                <div class="card-modern card-rapor animate-in animate-delay-2">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="bg-soft-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 42px; height: 42px;">
+                                <i class="bi bi-journal-bookmark-fill text-primary fs-5"></i>
+                            </div>
+                            <div>
+                                <h5 class="fw-bold mb-0 text-dark">Kartu Hasil Studi (KHS)</h5>
+                                <small class="text-muted">Tahun Ajaran Aktif: <?= e($ta_tahun) ?> (<?= e($ta_sem) ?>)</small>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-primary fw-bold px-3" onclick="window.print()">
+                            <i class="bi bi-printer-fill me-1"></i> Cetak KHS (PDF)
+                        </button>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-rapor table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="text-center" style="width: 50px;">No</th>
+                                    <th style="width: 120px;">Kode MK</th>
+                                    <th>Mata Kuliah</th>
+                                    <th class="text-center">Rata Tugas</th>
+                                    <th class="text-center">Rata Kuis</th>
+                                    <th class="text-center">Kehadiran</th>
+                                    <th class="text-center">Nilai Akhir</th>
+                                    <th class="text-center">Grade</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php if (!empty($semua_mapel)): ?>
+                                    <?php $no = 1; foreach ($semua_mapel as $m): ?>
+                                        <tr>
+                                            <td class="text-center text-muted fw-semibold"><?= $no++ ?></td>
+                                            <td>
+                                                <span class="badge bg-light text-dark border"><?= e($m['kode_mapel'] ?: $m['kode_kelas']) ?></span>
+                                            </td>
+                                            <td>
+                                                <div class="fw-bold text-dark"><?= e($m['nama_mapel']) ?></div>
+                                                <small class="text-muted">
+                                                    <?= e($m['nama_dosen'] ?: '-') ?> &bull;
+                                                    <span class="text-primary"><?= $m['jurusan'] === 'Semua' ? 'Umum' : e($m['jurusan']) ?></span>
+                                                </small>
+                                            </td>
+                                            <td class="text-center fw-semibold text-dark">
+                                                <?= $m['is_kosong'] ? '-' : ($m['jml_tugas'] > 0 ? number_format($m['rata_tugas'], 1) : '0') ?>
+                                            </td>
+                                            <td class="text-center fw-semibold text-dark">
+                                                <?= $m['is_kosong'] ? '-' : ($m['jml_kuis'] > 0 ? number_format($m['rata_kuis'], 1) : '0') ?>
+                                            </td>
+                                            <td class="text-center text-muted fw-semibold">
+                                                <?= $m['hadir'] ?> <small>Sesi</small>
+                                            </td>
+                                            <td class="text-center fw-bold text-dark">
+                                                <?= $m['is_kosong'] ? '-' : number_format($m['nilai_akhir'], 2) ?>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge <?= $m['badge'] ?> fs-6 px-3 py-1"><?= e($m['grade']) ?></span>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <tr>
+                                        <td colspan="8" class="text-center py-5 text-muted">
+                                            <i class="bi bi-inbox fs-1 d-block opacity-50 mb-2"></i>
+                                            Belum ada mata pelajaran aktif untuk jurusan Anda di tahun ajaran ini.
+                                        </td>
+                                    </tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-3 pt-3 border-top d-flex flex-wrap justify-content-between gap-2 small text-muted">
+                        <span>Bobot Penilaian: Tugas 40% + Kuis 60%</span>
+                        <span>Skala Grade: A (&ge;85) | B (70-84) | C (60-69) | D (50-59) | E (&lt;50)</span>
+                    </div>
+                </div>
+
             </div>
 
-            <!-- KOTAK STATISTIK GLOBAL -->
-            <?php
-            // Hitung Rata-rata Tugas Global
-            $q_tugas = mysqli_query($koneksi, "SELECT AVG(nilai) as rata FROM pengumpulan_tugas WHERE taruna_id = $taruna_id AND nilai IS NOT NULL");
-            $rata_tugas = round(mysqli_fetch_assoc($q_tugas)['rata'] ?? 0);
+            <!-- ========================================================= -->
+            <!-- 2. TAMPILAN KHUSUS CETAK (@media print)                   -->
+            <!-- ========================================================= -->
+            <div class="print-only-khs">
 
-            // Hitung Rata-rata Kuis Global
-            $q_kuis = mysqli_query($koneksi, "SELECT AVG(skor) as rata FROM kuis_jawaban WHERE taruna_id = $taruna_id");
-            $rata_kuis = round(mysqli_fetch_assoc($q_kuis)['rata'] ?? 0);
+                <!-- KOP SURAT -->
+                <div class="khs-kop">
+                    <img src="<?= baseUrl() ?>/assets/img/<?= e($branding['logo']) ?>" alt="Logo MAA" onerror="this.style.display='none'">
+                    <div class="khs-kop-text">
+                        <h2>MULIA ANGKASA AKADEMI</h2>
+                        <p>Cirebon, Jawa Barat</p>
+                        <p><?= e($branding['kontak']['alamat'] ?? 'Jl. Kesambi Raya NO92 B Kota Cirebon, Jawa Barat') ?> &bull; Telp: <?= e($branding['kontak']['telepon'] ?? '-') ?></p>
+                    </div>
+                    <div style="width: 68px;"></div>
+                </div>
 
-            // Hitung Kehadiran Global
-            $q_hadir = mysqli_query($koneksi, "SELECT COUNT(*) as total FROM absensi WHERE taruna_id = $taruna_id AND status = 'Hadir'");
-            $total_hadir = mysqli_fetch_assoc($q_hadir)['total'];
-            
-            $q_total_absen = mysqli_query($koneksi, "SELECT COUNT(*) as total FROM absensi WHERE taruna_id = $taruna_id");
-            $total_absen = mysqli_fetch_assoc($q_total_absen)['total'];
-            $persen_hadir = ($total_absen > 0) ? round(($total_hadir / $total_absen) * 100) : 0;
-            ?>
+                <div class="khs-judul">
+                    <h3>KARTU HASIL STUDI (KHS)</h3>
+                </div>
 
-            <div class="row g-4 mb-5 animate-in animate-delay-1">
-                <!-- Box Tugas -->
-                <div class="col-md-4">
-                    <div class="stat-box">
-                        <div class="stat-icon-wrapper bg-soft-primary">
-                            <i class="bi bi-clipboard-check" style="font-size: 2rem;"></i>
-                        </div>
-                        <div class="stat-title">Rata-rata Tugas</div>
-                        <h1 class="stat-value val-primary"><?= $rata_tugas ?></h1>
-                    </div>
-                </div>
-                
-                <!-- Box Kuis -->
-                <div class="col-md-4">
-                    <div class="stat-box">
-                        <div class="stat-icon-wrapper bg-soft-success">
-                            <i class="bi bi-patch-question" style="font-size: 2rem;"></i>
-                        </div>
-                        <div class="stat-title">Rata-rata Kuis</div>
-                        <h1 class="stat-value val-success"><?= $rata_kuis ?></h1>
-                    </div>
-                </div>
-                
-                <!-- Box Kehadiran -->
-                <div class="col-md-4">
-                    <div class="stat-box">
-                        <div class="stat-icon-wrapper bg-soft-warning">
-                            <i class="bi bi-calendar-check" style="font-size: 2rem;"></i>
-                        </div>
-                        <div class="stat-title">Persentase Kehadiran</div>
-                        <h1 class="stat-value val-warning"><?= $persen_hadir ?><span style="font-size: 1.5rem; font-weight: 600;">%</span></h1>
-                        <small class="text-muted fw-semibold mt-2 d-block"><?= $total_hadir ?> dari <?= $total_absen ?> Sesi</small>
-                    </div>
-                </div>
-            </div>
+                <!-- IDENTITAS MAHASISWA -->
+                <table class="khs-identitas">
+                    <tr>
+                        <td style="width: 50%; padding-left: 0;">
+                            <table style="width: 100%;">
+                                <tr>
+                                    <td style="width: 95px; font-weight: bold;">Nama</td>
+                                    <td style="width: 12px;">:</td>
+                                    <td><?= e($nama_taruna) ?></td>
+                                </tr>
+                                <tr>
+                                    <td style="font-weight: bold;">NPM</td>
+                                    <td>:</td>
+                                    <td><?= e($npm) ?></td>
+                                </tr>
+                                <tr>
+                                    <td style="font-weight: bold;">Jurusan</td>
+                                    <td>:</td>
+                                    <td><?= e($jurusan_taruna) ?></td>
+                                </tr>
+                            </table>
+                        </td>
+                        <td style="width: 50%; padding-right: 0;">
+                            <table style="width: 100%;">
+                                <tr>
+                                    <td style="width: 125px; font-weight: bold;">Angkatan</td>
+                                    <td style="width: 12px;">:</td>
+                                    <td><?= e($angkatan) ?></td>
+                                </tr>
+                                <tr>
+                                    <td style="font-weight: bold;">Semester</td>
+                                    <td>:</td>
+                                    <td><?= e($ta_sem) ?></td>
+                                </tr>
+                                <tr>
+                                    <td style="font-weight: bold;">Tahun Ajaran</td>
+                                    <td>:</td>
+                                    <td><?= e($ta_tahun) ?></td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
 
-            <!-- TABEL DETAIL PER MATA KULIAH -->
-            <div class="card-modern animate-in animate-delay-2">
-                <div class="d-flex align-items-center mb-4 pb-3 border-bottom">
-                    <div class="bg-soft-primary rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
-                        <i class="bi bi-journal-bookmark-fill text-primary"></i>
-                    </div>
-                    <h5 class="fw-bold mb-0 text-dark">Detail Nilai Per Mata Pelajaran</h5>
-                </div>
-                
-                <div class="table-responsive">
-                    <table class="table table-rapor table-hover align-middle">
+                <!-- TABEL 1: MATA KULIAH UMUM -->
+                <div class="khs-print-section">
+                    <div class="khs-section-heading">1. Mata Kuliah Umum</div>
+                    <table class="khs-print-table">
                         <thead>
                             <tr>
-                                <th>Mata Pelajaran</th>
-                                <th>Dosen Pengampu</th>
-                                <th class="text-center">Rata Tugas</th>
-                                <th class="text-center">Rata Kuis</th>
-                                <th class="text-center">Kehadiran</th>
-                                <th class="text-center">Grade</th>
+                                <th style="width: 38px;">No</th>
+                                <th style="width: 100px;">Kode MK</th>
+                                <th>Mata Kuliah</th>
+                                <th style="width: 48px;">SKS</th>
+                                <th style="width: 110px;">Nilai Huruf</th>
+                                <th style="width: 90px;">Nilai Angka</th>
+                                <th style="width: 60px;">Grade</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php 
-                            $ada_data = false;
-                            mysqli_data_seek($result, 0);
-                            while($k = mysqli_fetch_assoc($result)):
-                                // Ambil nilai tugas per mapel (via kelas_id)
-                                $q_nilai_t = mysqli_query($koneksi, "SELECT AVG(nilai) as rata FROM pengumpulan_tugas pt JOIN tugas t ON t.id = pt.tugas_id WHERE pt.taruna_id = $taruna_id AND t.kelas_id = {$k['kelas_id']} AND pt.nilai IS NOT NULL");
-                                $nilai_t = round(mysqli_fetch_assoc($q_nilai_t)['rata'] ?? 0);
-                                
-                                // Ambil nilai kuis per mapel (via kelas_id)
-                                $q_nilai_k = mysqli_query($koneksi, "SELECT AVG(skor) as rata FROM kuis_jawaban kj JOIN kuis k ON k.id = kj.kuis_id WHERE kj.taruna_id = $taruna_id AND k.kelas_id = {$k['kelas_id']}");
-                                $nilai_k = round(mysqli_fetch_assoc($q_nilai_k)['rata'] ?? 0);
-
-                                // Ambil kehadiran per mapel
-                                $q_hadir_m = mysqli_query($koneksi, "SELECT COUNT(*) as total FROM absensi a JOIN pertemuan p ON p.id = a.pertemuan_id WHERE a.taruna_id = $taruna_id AND p.mapel_id = {$k['kelas_id']} AND a.status = 'Hadir'");
-                                $hadir_m = mysqli_fetch_assoc($q_hadir_m)['total'];
-
-                                // Jika semua kosong, skip baris
-                                if ($nilai_t == 0 && $nilai_k == 0 && $hadir_m == 0) continue;
-                                $ada_data = true;
-
-                                // Hitung Grade Akhir (Tugas 40% + Kuis 40% + Kehadiran 20%)
-                                $nilai_akhir = ($nilai_t * 0.4) + ($nilai_k * 0.4) + (($hadir_m > 0 ? 100 : 0) * 0.2);
-                                
-                                // Warna Grade
-                                if ($nilai_akhir >= 85) { $color = '#10b981'; $huruf = 'A'; } // Hijau
-                                elseif ($nilai_akhir >= 70) { $color = '#3b82f6'; $huruf = 'B'; } // Biru
-                                elseif ($nilai_akhir >= 60) { $color = '#f59e0b'; $huruf = 'C'; } // Kuning
-                                else { $color = '#ef4444'; $huruf = 'D'; } // Merah
-                            ?>
+                            <?php if (!empty($mapel_umum)): ?>
+                                <?php $no_u = 1; foreach ($mapel_umum as $m): ?>
+                                    <tr>
+                                        <td style="text-align: center;"><?= $no_u++ ?></td>
+                                        <td style="text-align: center;"><?= e($m['kode_mapel'] ?: $m['kode_kelas']) ?></td>
+                                        <td><?= e($m['nama_mapel']) ?></td>
+                                        <td style="text-align: center;"><?= (int)$m['sks'] ?></td>
+                                        <td style="text-align: center;"><?= e($m['nilai_huruf']) ?></td>
+                                        <td style="text-align: center;"><?= $m['is_kosong'] ? '-' : number_format($m['nilai_akhir'], 2) ?></td>
+                                        <td style="text-align: center; font-weight: bold;"><?= e($m['grade']) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php else: ?>
                                 <tr>
-                                    <td>
-                                        <div class="fw-bold text-dark mb-1"><?= e($k['nama_mapel']) ?></div>
-                                        <span class="badge bg-light text-secondary border px-2 py-1"><?= e($k['kode_kelas']) ?></span>
-                                    </td>
-                                    <td class="text-muted fw-medium"><?= e($k['nama_dosen'] ?: '-') ?></td>
-                                    <td class="text-center fw-bold text-dark fs-6"><?= $nilai_t ?: '-' ?></td>
-                                    <td class="text-center fw-bold text-dark fs-6"><?= $nilai_k ?: '-' ?></td>
-                                    <td class="text-center fw-bold text-dark fs-6"><?= $hadir_m ?> <span class="fw-normal text-muted" style="font-size:0.85rem;">Sesi</span></td>
-                                    <td class="text-center">
-                                        <div class="grade-circle" style="background: <?= $color ?>;">
-                                            <?= $huruf ?>
-                                        </div>
-                                    </td>
-                                </tr>
-                            <?php endwhile; ?>
-
-                            <?php if (!$ada_data): ?>
-                                <tr>
-                                    <td colspan="6" class="text-center py-5 text-muted">
-                                        <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
-                                            <i class="bi bi-inbox fs-1 opacity-50"></i>
-                                        </div>
-                                        <h6 class="fw-bold text-dark">Belum ada data nilai</h6>
-                                        <p class="small mb-0 text-muted">Anda belum memiliki nilai tugas, kuis, atau kehadiran di tahun ajaran ini.</p>
-                                    </td>
+                                    <td colspan="7" style="text-align: center;">Tidak ada mata kuliah umum pada tahun ajaran aktif.</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
+
+                <!-- TABEL 2: MATA KULIAH JURUSAN -->
+                <div class="khs-print-section">
+                    <div class="khs-section-heading">2. Mata Kuliah Jurusan (<?= e($jurusan_taruna) ?>)</div>
+                    <table class="khs-print-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 38px;">No</th>
+                                <th style="width: 100px;">Kode MK</th>
+                                <th>Mata Kuliah</th>
+                                <th style="width: 48px;">SKS</th>
+                                <th style="width: 110px;">Nilai Huruf</th>
+                                <th style="width: 90px;">Nilai Angka</th>
+                                <th style="width: 60px;">Grade</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (!empty($mapel_jurusan)): ?>
+                                <?php $no_j = 1; foreach ($mapel_jurusan as $m): ?>
+                                    <tr>
+                                        <td style="text-align: center;"><?= $no_j++ ?></td>
+                                        <td style="text-align: center;"><?= e($m['kode_mapel'] ?: $m['kode_kelas']) ?></td>
+                                        <td><?= e($m['nama_mapel']) ?></td>
+                                        <td style="text-align: center;"><?= (int)$m['sks'] ?></td>
+                                        <td style="text-align: center;"><?= e($m['nilai_huruf']) ?></td>
+                                        <td style="text-align: center;"><?= $m['is_kosong'] ? '-' : number_format($m['nilai_akhir'], 2) ?></td>
+                                        <td style="text-align: center; font-weight: bold;"><?= e($m['grade']) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <tr>
+                                    <td colspan="7" style="text-align: center;">Tidak ada mata kuliah jurusan <?= e($jurusan_taruna) ?> pada tahun ajaran aktif.</td>
+                                </tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- FOOTER TANDA TANGAN -->
+                <div class="khs-ttd-wrapper">
+                    <div class="khs-ttd-col">
+                        <div>Cirebon, <?= e($tanggal_cetak) ?></div>
+                        <div>Ketua Yayasan,</div>
+                        <div class="khs-ttd-space">Hevy Febriyansyah, S.E., M.M.</div>
+                    </div>
+                    <div class="khs-ttd-col">
+                        <div>&nbsp;</div>
+                        <div>Dosen Pembimbing Akademik,</div>
+                        <div class="khs-ttd-space">Dr. Indra Surya Permana, MM., M.Kom.</div>
+                    </div>
+                </div>
+
             </div>
 
         </main>
     </div>
 </div>
+
 <?php include __DIR__ . '/../includes/footer.php'; ?>

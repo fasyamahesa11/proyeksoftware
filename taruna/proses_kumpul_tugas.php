@@ -76,6 +76,13 @@ $upload_dir = __DIR__ . '/../uploads/tugas/';
 if (!is_dir($upload_dir)) mkdir($upload_dir, 0777, true);
 
 if (move_uploaded_file($file_tmp, $upload_dir . $new_filename)) {
+    // Ambil deadline tugas untuk menandai keterlambatan (tetap izinkan upload meski lewat deadline)
+    $q_tugas_dl = mysqli_query($koneksi, "SELECT judul, deadline FROM tugas WHERE id = $tugas_id LIMIT 1");
+    $info_tugas = $q_tugas_dl ? mysqli_fetch_assoc($q_tugas_dl) : null;
+    $judul_tugas = $info_tugas['judul'] ?? 'Tugas';
+    $deadline_tugas = $info_tugas['deadline'] ?? null;
+    $is_terlambat = (!empty($deadline_tugas) && date('Y-m-d H:i:s') > $deadline_tugas) ? 1 : 0;
+
     $cek = mysqli_query($koneksi, "SELECT id FROM pengumpulan_tugas WHERE tugas_id = $tugas_id AND taruna_id = $taruna_id");
     
     if (mysqli_num_rows($cek) > 0) {
@@ -83,17 +90,18 @@ if (move_uploaded_file($file_tmp, $upload_dir . $new_filename)) {
         $stmt = mysqli_prepare($koneksi, "UPDATE pengumpulan_tugas SET file_jawaban = ?, waktu_kumpul = NOW(), nilai = NULL WHERE id = ?");
         mysqli_stmt_bind_param($stmt, "si", $new_filename, $id_kumpul);
     } else {
-        $stmt = mysqli_prepare($koneksi, "INSERT INTO pengumpulan_tugas (tugas_id, taruna_id, file_jawaban) VALUES (?, ?, ?)");
+        $stmt = mysqli_prepare($koneksi, "INSERT INTO pengumpulan_tugas (tugas_id, taruna_id, file_jawaban, waktu_kumpul) VALUES (?, ?, ?, NOW())");
         mysqli_stmt_bind_param($stmt, "iis", $tugas_id, $taruna_id, $new_filename);
     }
     
     if (mysqli_stmt_execute($stmt)) {
-        $_SESSION['success'] = "Tugas berhasil dikumpulkan!";
+        $_SESSION['success'] = $is_terlambat
+            ? "Tugas berhasil dikumpulkan! (Status: <strong>Terlambat</strong> melewati tenggat waktu)"
+            : "Tugas berhasil dikumpulkan tepat waktu!";
         
         // Notifikasi ke Dosen
-        $q_judul = mysqli_query($koneksi, "SELECT judul FROM tugas WHERE id = $tugas_id");
-        $judul_tugas = mysqli_fetch_assoc($q_judul)['judul'];
-        notifKeDosenKelas($koneksi, $kelas_id, "Pengumpulan Tugas", "Taruna mengumpulkan tugas: $judul_tugas", "/dosen/nilai_tugas.php?tugas_id=$tugas_id");
+        $ket_notif = $is_terlambat ? " (Terlambat)" : " (Tepat Waktu)";
+        notifKeDosenKelas($koneksi, $kelas_id, "Pengumpulan Tugas", "Taruna mengumpulkan tugas: $judul_tugas$ket_notif", "/dosen/nilai_tugas.php?tugas_id=$tugas_id");
         
     } else {
         $_SESSION['error'] = "Gagal menyimpan data ke database.";
